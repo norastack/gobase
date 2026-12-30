@@ -1,0 +1,39 @@
+name: Bug report / 缺陷报告
+description: Report a reproducible library problem with synthetic data.
+title: "[bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use the [security policy](https://github.com/norastack/gobase/security/policy) for sensitive issues.
+        请使用合成数据。不要上传真实配置、凭据、追踪数据或客户日志。
+  - type: input
+    id: package
+    attributes:
+      label: Package and gobase version / 包路径与版本
+      placeholder: github.com/norastack/gobase/app v0.2.0
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Go version, OS, architecture, CGO and relevant SDK versions / 环境
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Minimal reproducer / 最小复现
+      description: Include the command, input and timing assumptions. Use a local fake or disposable instance.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and observed behavior / 预期与实际结果
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Impact and workaround / 影响及临时处理

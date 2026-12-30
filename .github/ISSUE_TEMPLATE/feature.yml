@@ -1,0 +1,25 @@
+name: Feature proposal / 功能提案
+description: Propose a reusable API or adapter.
+title: "[proposal] "
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: Use cases / 复用场景
+      description: Describe independent uses or another reason to maintain this in a public library.
+    validations:
+      required: true
+  - type: textarea
+    id: design
+    attributes:
+      label: API and alternatives / 接口与已有方案
+      description: Show a short example, failure behavior, resource ownership and cancellation.
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Compatibility and maintenance / 兼容与维护
+      description: Include dependency changes, upgrade and rollback, tests and expected maintenance cost.
+    validations:
+      required: true
