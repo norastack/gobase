@@ -2,7 +2,7 @@
 
 本分支从 gobase v0.2.0 继续开发。原有 app、health、log 和 version 的公开接口保留。新代码按使用场景分包，入口与 SDK 适配器独立导入。所有新增路径都在评审中。
 
-[从旧调用迁移](migration.md) · [按场景选择新包](../../README.md#按场景选包) · [实现范围与验收条件](implementation.md)
+[查看最终验收](verification.md) · [从旧调用迁移](migration.md) · [按场景选择新包](../../README.md#按场景选包) · [实现范围与验收条件](implementation.md)
 
 ## 交付清单
 
@@ -30,7 +30,7 @@
 ## 怎么评审
 
 1. 先看[旧包与选项清单](inventory.md)。归档有 50 个库包、5 个命令，pkg/options 单独按 22 个文件拆解。
-2. 查看各包 README、Example 与失败用例。优先核对错误类别、租户隔离、凭据用途、连接和任务的所有权。
+2. 查看各包 README、Example 与[验收记录](verification.md)。优先核对错误类别、租户隔离、凭据用途、连接和任务的所有权。
 3. [初次验证记录](evidence.md) 和以下 18 篇调研保留当时的候选接口和反例。文中的“暂缓”和“建议”反映当时的判断。分支已将原先排在五个优先包之后的多项能力一起实现。
 
 <details>

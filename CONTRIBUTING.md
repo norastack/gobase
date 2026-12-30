@@ -13,11 +13,16 @@ go mod verify
 go vet ./...
 go test -mod=readonly -race -count=1 -cover ./...
 CGO_ENABLED=0 go test -mod=readonly ./...
+go test -run '^$' -fuzz '^FuzzJSONInput$' -fuzztime=10s ./app
+go test -run '^$' -fuzz '^FuzzWindow$' -fuzztime=10s ./pagination
+go test -run '^$' -fuzz '^FuzzReverse$' -fuzztime=10s ./stringsx
 go test -run '^$' -fuzz '^FuzzConfig$' -fuzztime=10s ./log
 go test -run '^$' -fuzz '^FuzzNamespace$' -fuzztime=10s ./log
 go test -run '^$' -bench . -benchmem -count=3 -benchtime=300ms ./log
 python3 -B -m unittest discover -s scripts
 ```
+
+在干净提交上运行 `python3 -B scripts/consumer.py v0.0.0` 验证独立安装。新增包时把对应依赖边界写进消费者脚本。需要真实后端时，在本机 Docker 环境执行 `python3 -B scripts/integration.py`。该脚本自行创建和回收七个临时实例，详见[验收方法](docs/goutils/verification.md)。
 
 - 用独立分支和小提交，每次变更附失败用例与修复后的结果。提交主题采用 `type(scope): summary`，范围可省略。用 `fix` 表示修复、`feat` 表示新功能、`docs` 表示文档、`test` 表示测试，破坏性变更使用 `!` 或正文中的 `BREAKING CHANGE:`。
 - 公共接口、Go 版本、字段含义或采样规则发生变化时，更新[兼容约定](docs/compatibility.md)、[日志字段](log/schema.md)、示例和 [CHANGELOG](CHANGELOG.md)。升级依赖时对比真实消费程序的 go.mod 和二进制模块清单。
