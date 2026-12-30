@@ -1,5 +1,7 @@
 # 10 · 指标、追踪与现有日志的分工
 
+> 初次调研以 v0.2.0 为基线。后续范围见[实现设计](implementation.md)，当前代码与验收见[评审入口](README.md)。
+
 **建议先对比原生 Prometheus 与候选 `gobase/metrics` 的接入成本，暂缓通用 `telemetry` 包。** 用户中心与 Context 都有 SQL 池和就绪监控需求，但目前共用 Nora 的实现。先证明合并注册、失败回收或标签约束能被其他项目复用，再把它移出产品。保留现有 [log/otel](../../log/otel/otel.go)、[health](../../health/README.md) 和 [log/klog](../../log/klog/klog.go)，不增加默认监听端口。
 
 ## 三类旧选项分别由谁承担

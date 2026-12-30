@@ -1,4 +1,4 @@
-# 盘点口径与独立验证
+# 初次调研的盘点口径与独立验证
 
 [返回评审入口](README.md) · [逐包清单](inventory.md)
 
@@ -9,7 +9,7 @@
 | 对象 | 固定修订 | 作用 |
 | --- | --- | --- |
 | GoUtils | `6fceabd3998fd537e3702032c1ba2904aa643f7b` | 旧行为、模块依赖与默认构建。与 v1.3.0 的 pkg 和 addlicense 比较，差异仅在 pkg/app/compatibility_test.go |
-| gobase | `33e162cabdac3b210caffbd5560e759371e40164`，v0.2.0 | 现有 API 与回归。本测试分支从该提交派生 |
+| gobase | `33e162cabdac3b210caffbd5560e759371e40164`，v0.2.0 | 现有 API 与回归。本测试分支从该提交派生，以下结果只描述初次调研 |
 | 本次运行 | Linux amd64、Go 1.27.5、启用 CGO、GOWORK=off | 使用独立模块的已解析依赖。分别运行，不通过工作区替换版本 |
 
 ### 静态需求样本
@@ -48,7 +48,7 @@ go -C examples/echo test -mod=readonly -race -count=1 ./...
 go list -mod=readonly -deps -f '{{if not .Standard}}{{.ImportPath}}{{end}}' ./pkg/options | wc -l
 ```
 
-在 gobase 的测试分支根目录运行。复跑文档需要 Python 3 和上述 GoUtils 副本。将 `GOUTILS_ROOT` 设为其根目录绝对路径。
+以下命令在包含文档的初次调研提交 `e7bc214` 根目录运行，保持与 v0.2.0 相同的 Go 代码和依赖。复跑文档需要 Python 3 和上述 GoUtils 副本。将 `GOUTILS_ROOT` 设为其根目录绝对路径。
 
 ```bash
 export GOWORK=off

@@ -1,5 +1,7 @@
 # 03 · gRPC 服务、网关和 Kratos 适配
 
+> 初次调研以 v0.2.0 为基线。后续范围见[实现设计](implementation.md)，当前代码与验收见[评审入口](README.md)。
+
 **建议先在消费侧试验，保留独立模块选项。** Nora 的 Context 和 UserCenter 已经由 Kratos 负责传输与装配。直接新增一套 grpc.Server 封装，不能自动替代这两条路径。应先验证健康状态、关闭期限、服务注册和错误转换中真正共用的部分。下述接口为候选，gobase v0.2.0 还没有 grpcserver。
 
 ## 旧版行为及去向

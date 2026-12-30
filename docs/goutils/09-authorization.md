@@ -1,5 +1,7 @@
 # 09 · 授权模型与策略刷新
 
+> 初次调研以 v0.2.0 为基线。后续范围见[实现设计](implementation.md)，当前代码与验收见[评审入口](README.md)。
+
 **建议保留 Nora 的授权规则，暂缓新增通用 `gobase/authz`。** 先用隔离策略库验证可停止、可观测的策略加载器。只有第二个服务确实采用相同的四元组决策与失效规则时，再评审共享接口。当前直接导入 GoUtils `pkg/authz` 的 Nora 非测试文件只有 `internal/usercenter/auth/casbin.go`。
 
 ## 同一个请求为何会得到不同结果
