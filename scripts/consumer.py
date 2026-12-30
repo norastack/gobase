@@ -118,3 +118,135 @@ func main() {
     if deps != {module: version}:
         sys.exit("health must only depend on the standard library")
     print("Health module installation passed", version, git("rev-parse", "HEAD"))
+
+    # Verify the lightweight packages before adding any optional SDKs.
+    root = Path(work) / "core"
+    root.mkdir()
+    run("go", "mod", "init", "example.org/core")
+    core = (
+        "atomicfile", "authn", "authz", "distlock", "errorsx", "errorsx/httperror",
+        "distlock/sql", "filex", "httpapi", "httpclient", "httpserver", "i18n",
+        "netx", "pagination", "ptr", "retry", "sqlpool", "store", "stringsx",
+        "structx", "validation", "version",
+    )
+    run("go", "get", *(f"{module}/{path}@{version}" for path in core))
+    (root / "main.go").write_text('''package main
+import (
+    "context"
+    "fmt"
+    "github.com/norastack/gobase/authn"
+    "github.com/norastack/gobase/authz"
+    "github.com/norastack/gobase/netx"
+    "github.com/norastack/gobase/retry"
+)
+func main() {
+    if _, err := authn.Bearer("Bearer sample"); err != nil { panic(err) }
+    if _, err := authz.New(authz.Policy{Version: 1}); err != nil { panic(err) }
+    if err := retry.Do(context.Background(), retry.Policy{MaxAttempts: 1},
+        func(context.Context) error { return nil }); err != nil { panic(err) }
+    address, err := netx.DialAddress("::1", 443)
+    if err != nil { panic(err) }
+    fmt.Println(address)
+}
+''')
+    run("go", "build", "-mod=readonly", "-o", "core", ".")
+    if run("./core").strip() != "[::1]:443":
+        sys.exit("unexpected core package behavior")
+
+    def imports(*paths):
+        # Inspect each compiled import graph. A dependency shared by two
+        # programs may be in go.mod without belonging to both import graphs.
+        entries = run("go", "list", "-mod=readonly", "-deps", "-f",
+                      "{{if .Module}}{{.Module.Path}} {{.Module.Version}}{{end}}",
+                      *(f"{module}/{path}" for path in paths))
+        graph = dict(line.split() for line in entries.splitlines() if line.strip())
+        if graph.get(module) != version:
+            sys.exit(f"incorrect installed module in {paths}")
+        return set(graph)
+
+    if imports(*core) != {module}:
+        sys.exit("lightweight packages must only import the standard library and gobase")
+    print("Core module installation passed", version, git("rev-parse", "HEAD"))
+
+    root = Path(work) / "adapters"
+    root.mkdir()
+    run("go", "mod", "init", "example.org/adapters")
+    # These are SDK boundaries, not a whitelist of every indirect dependency.
+    sdk = {
+        "cobra": "github.com/spf13/cobra",
+        "cron": "github.com/robfig/cron/v3",
+        "gateway": "github.com/grpc-ecosystem/grpc-gateway/v2",
+        "gorm": "gorm.io/gorm",
+        "grpc": "google.golang.org/grpc",
+        "jwt": "github.com/golang-jwt/jwt/v5",
+        "mysql": "github.com/go-sql-driver/mysql",
+        "otel": "go.opentelemetry.io/otel/sdk",
+        "otlp": "go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc",
+        "postgres": "github.com/jackc/pgx/v5",
+        "prometheus": "github.com/prometheus/client_golang",
+        "redis": "github.com/redis/go-redis/v9",
+        "mongo": "go.mongodb.org/mongo-driver/v2",
+        "etcd": "go.etcd.io/etcd/client/v3",
+        "consul": "github.com/hashicorp/consul/api",
+        "kafka": "github.com/segmentio/kafka-go",
+        "kubernetes": "k8s.io/component-base",
+        "klog": "k8s.io/klog/v2",
+        "kratos": "github.com/go-kratos/kratos/v2",
+        "logr": "github.com/go-logr/logr",
+        "otelzap": "go.opentelemetry.io/contrib/bridges/otelzap",
+        "pflag": "github.com/spf13/pflag",
+        "semver": "golang.org/x/mod",
+        "uuid": "github.com/google/uuid",
+        "viper": "github.com/spf13/viper",
+        "zap": "go.uber.org/zap",
+    }
+    adapters = {
+        "app/health": {"pflag"},
+        "app/k8s": {"kubernetes", "klog", "logr", "cobra", "pflag", "viper"},
+        "app/kratos": {"kratos"},
+        "app/logging": {"pflag", "zap"},
+        "authn/jwt": {"jwt", "uuid"},
+        "authn/redis": {"redis"},
+        "cli": {"cobra", "pflag"},
+        "consulclient": {"consul", "kratos"},
+        "distlock/redis": {"redis"},
+        "errorsx/grpcerror": {"grpc"},
+        "etcdclient": {"etcd", "gateway", "grpc", "kratos", "zap"},
+        "grpcgateway": {"gateway", "grpc"},
+        "grpcserver": {"grpc"},
+        "id": {"uuid"},
+        "kafkaclient": {"kafka"},
+        "log/gorm": {"gorm", "zap"},
+        "log/klog": {"klog", "logr", "zap"},
+        "log/kratos": {"kratos", "zap"},
+        "log/logr": {"logr", "zap"},
+        "log/otel": {"logr", "otelzap", "zap"},
+        "log/pflag": {"pflag", "zap"},
+        "log/store": {"zap"},
+        "metrics": {"prometheus"},
+        "mongoclient": {"mongo"},
+        "redisclient": {"redis"},
+        "schedule": {"cron"},
+        "semver": {"semver"},
+        "sqlpool/mysql": {"mysql"},
+        "sqlpool/postgres": {"postgres"},
+        "store/gorm": {"gorm"},
+        "telemetry": {"otel", "logr", "uuid"},
+        "telemetry/otlpgrpc": {"otel", "otlp", "grpc", "gateway", "logr", "uuid"},
+    }
+    source_packages = subprocess.check_output([
+        "go", "list", "-mod=readonly", "-f",
+        "{{if .GoFiles}}{{.ImportPath}}{{end}}", "./...",
+    ], text=True).split()
+    covered = {"app", "health", "log", *core, *adapters}
+    missing = {path.removeprefix(module + "/") for path in source_packages} - covered
+    if missing:
+        sys.exit(f"add independent installation checks for {sorted(missing)}")
+    run("go", "get", *(f"{module}/{path}@{version}" for path in adapters))
+    run("go", "build", "-mod=readonly", *(f"{module}/{path}" for path in adapters))
+    for path, expected in adapters.items():
+        graph = imports(path)
+        actual = {name for name, dependency in sdk.items() if dependency in graph}
+        if actual != expected:
+            sys.exit(f"{path} imported SDKs {sorted(actual)}, expected {sorted(expected)}")
+    print("Adapter module installation passed", version, git("rev-parse", "HEAD"))
