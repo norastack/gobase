@@ -40,27 +40,40 @@ func TestReject(t *testing.T) {
 	}
 	for _, f := range []grpcserver.Register{
 		nil,
-		func(r grpc.ServiceRegistrar) error { register(r); return register(r) },
+		func(r grpc.ServiceRegistrar) error {
+			if err := register(r); err != nil {
+				return err
+			}
+			return register(r)
+		},
 		func(r grpc.ServiceRegistrar) error { pb.RegisterHealthServer(r, health.NewServer()); return nil },
 		func(r grpc.ServiceRegistrar) error { panic("bad generated registration") },
 		func(r grpc.ServiceRegistrar) error { r.RegisterService(nil, nil); return nil },
 		func(r grpc.ServiceRegistrar) error {
-			register(r)
+			if err := register(r); err != nil {
+				return err
+			}
 			r.RegisterService(&grpc.ServiceDesc{ServiceName: "other", HandlerType: (*pb.HealthServer)(nil)}, struct{}{})
 			return nil
 		},
 		func(r grpc.ServiceRegistrar) error {
-			register(r)
+			if err := register(r); err != nil {
+				return err
+			}
 			r.RegisterService(&grpc.ServiceDesc{ServiceName: "other", HandlerType: (*pb.HealthServer)(nil)}, (*health.Server)(nil))
 			return nil
 		},
 		func(r grpc.ServiceRegistrar) error {
-			register(r)
+			if err := register(r); err != nil {
+				return err
+			}
 			r.RegisterService(&grpc.ServiceDesc{ServiceName: "other", HandlerType: (*pb.HealthServer)(nil), Methods: []grpc.MethodDesc{{}}}, health.NewServer())
 			return nil
 		},
 		func(r grpc.ServiceRegistrar) error {
-			register(r)
+			if err := register(r); err != nil {
+				return err
+			}
 			r.RegisterService(&grpc.ServiceDesc{ServiceName: "other", HandlerType: (*pb.HealthServer)(nil), Streams: []grpc.StreamDesc{{}}}, health.NewServer())
 			return nil
 		},
@@ -90,7 +103,11 @@ func start(t *testing.T) (*grpcserver.Endpoint, pb.HealthClient) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { c.Close() })
+	t.Cleanup(func() {
+		if err := c.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	return e, pb.NewHealthClient(c)
 }
 
@@ -151,7 +168,9 @@ func TestHealthAndStop(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	l.Close()
+	if err := l.Close(); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestForcedWatch(t *testing.T) {

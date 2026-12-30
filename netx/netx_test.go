@@ -81,3 +81,35 @@ func TestProxy(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+func FuzzClientIP(f *testing.F) {
+	network := netip.MustParsePrefix("10.0.0.0/8")
+	p, err := netx.NewProxies([]netip.Prefix{network}, 4)
+	if err != nil {
+		f.Fatal(err)
+	}
+	f.Add("192.0.2.2, 10.0.0.4")
+	f.Add("::ffff:10.1.1.1")
+	f.Add(", 198.51.100.2")
+	f.Fuzz(func(t *testing.T, chain string) {
+		r := httptest.NewRequest("GET", "/", nil)
+		r.Header.Set("X-Forwarded-For", chain)
+		r.RemoteAddr = "192.0.2.1:1234"
+		if addr, err := p.ClientIP(r); err != nil || addr.String() != "192.0.2.1" {
+			t.Fatal(addr, err)
+		}
+		r.RemoteAddr = "10.0.0.1:1234"
+		addr, err := p.ClientIP(r)
+		if err != nil {
+			if addr.IsValid() || err != netx.ErrForwarded {
+				t.Fatal(addr, err)
+			}
+		} else if !addr.IsValid() || addr.Zone() != "" || addr.Unmap().IsUnspecified() || network.Contains(addr.Unmap()) {
+			t.Fatal("trusted or invalid client", addr)
+		}
+		r.Header.Add("X-Forwarded-For", "192.0.2.2")
+		if _, err := p.ClientIP(r); err != netx.ErrForwarded {
+			t.Fatal("ambiguous chain", err)
+		}
+	})
+}

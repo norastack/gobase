@@ -37,12 +37,12 @@ func (o *options) AddFlags(fs *pflag.FlagSet) {
 	fs.StringSliceVar(&o.tags, "tags", []string{"demo"}, "tags")
 }
 
-var rejected = errors.New("rejected")
+var errRejected = errors.New("rejected")
 
 func (o *options) stage(name string) error {
 	o.order = append(o.order, name)
 	if name == o.failAt {
-		return rejected
+		return errRejected
 	}
 	return nil
 }
@@ -146,7 +146,7 @@ func TestRejectBadInput(t *testing.T) {
 func TestShortCircuit(t *testing.T) {
 	for i, stage := range []string{"complete", "validate", "run"} {
 		o := &options{failAt: stage}
-		if err := command(t, o).ExecuteContext(t.Context()); !errors.Is(err, rejected) || len(o.order) != i+1 {
+		if err := command(t, o).ExecuteContext(t.Context()); !errors.Is(err, errRejected) || len(o.order) != i+1 {
 			t.Fatal(err, o.order)
 		}
 	}
@@ -214,8 +214,8 @@ func TestSubcommand(t *testing.T) {
 	t.Setenv("MY_CLI_APPLY_SERVER_PORT", "9001")
 	var o options
 	child, err := app.New(app.Config{Use: "apply FILE", Args: cobra.ExactArgs(1), Options: &o, RunE: func(cmd *cobra.Command, args []string) error {
-		fmt.Fprintln(cmd.OutOrStdout(), args[0], o.port)
-		return nil
+		_, err := fmt.Fprintln(cmd.OutOrStdout(), args[0], o.port)
+		return err
 	}})
 	if err != nil {
 		t.Fatal(err)

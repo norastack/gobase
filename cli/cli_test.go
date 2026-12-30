@@ -15,9 +15,12 @@ import (
 
 func ExampleStreams() {
 	var output, diagnostics bytes.Buffer
-	cmd := &cobra.Command{Use: "show", Run: func(cmd *cobra.Command, _ []string) {
-		fmt.Fprintln(cmd.OutOrStdout(), "ready")
-		fmt.Fprintln(cmd.ErrOrStderr(), "done")
+	cmd := &cobra.Command{Use: "show", RunE: func(cmd *cobra.Command, _ []string) error {
+		if _, err := fmt.Fprintln(cmd.OutOrStdout(), "ready"); err != nil {
+			return err
+		}
+		_, err := fmt.Fprintln(cmd.ErrOrStderr(), "done")
+		return err
 	}}
 	streams := cli.Streams{In: strings.NewReader(""), Out: &output, Err: &diagnostics}
 	if err := streams.Apply(cmd); err != nil {
@@ -36,7 +39,9 @@ func ExampleStreams() {
 func TestStreams(t *testing.T) {
 	root := &cobra.Command{Use: "root"}
 	run := &cobra.Command{Use: "child", RunE: func(cmd *cobra.Command, _ []string) error {
-		fmt.Fprint(cmd.ErrOrStderr(), "diagnostic")
+		if _, err := fmt.Fprint(cmd.ErrOrStderr(), "diagnostic"); err != nil {
+			return err
+		}
 		_, err := io.Copy(cmd.OutOrStdout(), cmd.InOrStdin())
 		return err
 	}}

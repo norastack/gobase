@@ -222,7 +222,11 @@ func TestCallerOwnsFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() {
+		if err := f.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 	l := newLogger(t, log.Config{Service: "batch", Output: f})
 	l.Warn("retry")
 	if err := l.Sync(); err != nil {

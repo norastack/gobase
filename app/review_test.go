@@ -114,11 +114,11 @@ func TestRegisteredConflicts(t *testing.T) {
 		}
 	}
 	defer func() {
-		if recover() != rejected {
+		if recover() != errRejected {
 			t.Error("swallowed a business panic")
 		}
 	}()
-	_, _ = app.New(app.Config{Use: "test", RunE: noop, Options: app.FlagsFunc(func(*pflag.FlagSet) { panic(rejected) })})
+	_, _ = app.New(app.Config{Use: "test", RunE: noop, Options: app.FlagsFunc(func(*pflag.FlagSet) { panic(errRejected) })})
 }
 
 func TestGroupedHelp(t *testing.T) {
@@ -272,10 +272,10 @@ func TestStartFailureAndTimeout(t *testing.T) {
 	var stopped int
 	cmd := build(t, app.Config{ShutdownTimeout: 10 * time.Millisecond, Lifecycle: []app.Lifecycle{
 		app.Hook{OnStop: func(ctx context.Context) error { stopped++; <-ctx.Done(); return ctx.Err() }},
-		app.Hook{OnStart: func(context.Context) error { return rejected }, OnStop: func(context.Context) error { t.Fatal("not started"); return nil }},
+		app.Hook{OnStart: func(context.Context) error { return errRejected }, OnStop: func(context.Context) error { t.Fatal("not started"); return nil }},
 	}, RunE: func(*cobra.Command, []string) error { t.Fatal("ran"); return nil }})
 	err := cmd.Execute()
-	if !errors.Is(err, rejected) || !errors.Is(err, context.DeadlineExceeded) || stopped != 1 {
+	if !errors.Is(err, errRejected) || !errors.Is(err, context.DeadlineExceeded) || stopped != 1 {
 		t.Fatal(err, stopped)
 	}
 }
@@ -287,7 +287,7 @@ func TestExitStatus(t *testing.T) {
 	if code != 2 || strings.Contains(out.String(), "CANARY") || strings.Count(out.String(), "\n") != 1 {
 		t.Fatal(code, out.String())
 	}
-	for err, n := range map[error]int{nil: 0, rejected: 1, context.Canceled: 130, context.DeadlineExceeded: 124} {
+	for err, n := range map[error]int{nil: 0, errRejected: 1, context.Canceled: 130, context.DeadlineExceeded: 124} {
 		if got := app.ExitCode(err); got != n {
 			t.Fatal(got, err)
 		}
@@ -302,7 +302,7 @@ type taggedOptions struct {
 func (o *taggedOptions) AddFlags(fs *pflag.FlagSet) { fs.StringVar(&o.Name, "name", "initial", "name") }
 func (o *taggedOptions) Validate() error {
 	if o.Name == "invalid" {
-		return rejected
+		return errRejected
 	}
 	return nil
 }
@@ -320,7 +320,7 @@ func TestTaggedOptions(t *testing.T) {
 			if err != nil || o.Extra != "fileonly" || o.Name != "cli" {
 				t.Fatal(err, o)
 			}
-		} else if !errors.Is(err, rejected) || o.Extra != "old" || o.Name != "initial" {
+		} else if !errors.Is(err, errRejected) || o.Extra != "old" || o.Name != "initial" {
 			t.Fatal(err, o)
 		}
 	}
@@ -329,8 +329,8 @@ func TestTaggedOptions(t *testing.T) {
 func TestBeforeRunCleanup(t *testing.T) {
 	stopped := false
 	c := build(t, app.Config{Lifecycle: []app.Lifecycle{app.Hook{OnStop: func(context.Context) error { stopped = true; return nil }}},
-		BeforeRun: func(*cobra.Command, []string) error { return rejected }, RunE: func(*cobra.Command, []string) error { t.Fatal("ran"); return nil }})
-	if err := c.Execute(); !errors.Is(err, rejected) || !stopped {
+		BeforeRun: func(*cobra.Command, []string) error { return errRejected }, RunE: func(*cobra.Command, []string) error { t.Fatal("ran"); return nil }})
+	if err := c.Execute(); !errors.Is(err, errRejected) || !stopped {
 		t.Fatal(err, stopped)
 	}
 }
@@ -377,7 +377,7 @@ func TestGroupedSettingsAreValidatedBeforeResources(t *testing.T) {
 		Groups:    func(g *app.NamedFlagSets) { o.AddFlags(g.FlagSet("gateway")) },
 		Lifecycle: []app.Lifecycle{app.Hook{OnStart: func(context.Context) error { called = true; return nil }}},
 	}, "--name=invalid")
-	if err := c.Execute(); !errors.Is(err, rejected) || called || o.Name != "initial" {
+	if err := c.Execute(); !errors.Is(err, errRejected) || called || o.Name != "initial" {
 		t.Fatal(err, called, o)
 	}
 }

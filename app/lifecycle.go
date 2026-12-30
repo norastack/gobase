@@ -114,7 +114,7 @@ func ExitCode(err error) int {
 func RunContext(ctx context.Context, cmd *cobra.Command) int {
 	err := cmd.ExecuteContext(ctx)
 	if err != nil && cmd.SilenceErrors {
-		fmt.Fprintln(cmd.ErrOrStderr(), err)
+		_, _ = fmt.Fprintln(cmd.ErrOrStderr(), err) // Preserve the command exit code even if stderr fails.
 	}
 	return ExitCode(err)
 }

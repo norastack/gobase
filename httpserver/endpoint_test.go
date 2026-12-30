@@ -109,7 +109,9 @@ func TestConcurrentStop(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resp.Body.Close()
+	if err := resp.Body.Close(); err != nil {
+		t.Fatal(err)
+	}
 	if resp.StatusCode != 404 {
 		t.Fatal(resp.StatusCode)
 	}
@@ -132,7 +134,9 @@ func rebind(t *testing.T, addr string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	l.Close()
+	if err := l.Close(); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestDrainAndForceClose(t *testing.T) {
@@ -158,7 +162,7 @@ func TestDrainAndForceClose(t *testing.T) {
 			c := http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{DisableKeepAlives: true}}
 			r, err := c.Get("http://" + e.Addr())
 			if err == nil {
-				r.Body.Close()
+				err = r.Body.Close()
 				if r.StatusCode != 204 {
 					err = errors.New("bad status")
 				}
@@ -176,8 +180,8 @@ func TestDrainAndForceClose(t *testing.T) {
 		await(t, e.Done())
 		if !force {
 			select {
-			case <-stopped:
-				t.Fatal("Stop returned before handler drained")
+			case err := <-stopped:
+				t.Fatal("Stop returned before handler drained", err)
 			default:
 			}
 			canceled, abort := context.WithCancel(t.Context())

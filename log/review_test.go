@@ -127,9 +127,9 @@ func TestIndependentRoutesAndClose(t *testing.T) {
 	closed := make(chan error, 1)
 	go func() { closed <- l.Close() }()
 	select {
-	case <-closed:
+	case err := <-closed:
 		close(normal.release)
-		t.Fatal("close did not drain write")
+		t.Fatal("close did not drain write", err)
 	case <-time.After(10 * time.Millisecond):
 	}
 	close(normal.release)

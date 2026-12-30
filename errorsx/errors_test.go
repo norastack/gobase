@@ -98,3 +98,35 @@ func ExampleLookup() {
 	}
 	// Output: Unavailable Storage.Busy
 }
+
+func TestWrapKind(t *testing.T) {
+	root := errors.New("private")
+	if errorsx.WrapKind(errorsx.NotFound, nil) != nil {
+		t.Fatal("nil cause")
+	}
+	if _, ok := errorsx.Lookup(errorsx.WrapKind(255, root)); ok {
+		t.Fatal("invalid kind")
+	}
+	e, ok := errorsx.Lookup(errorsx.WrapKind(errorsx.NotFound, root))
+	if !ok || e.LogCode() != "unknown" || e.Kind() != errorsx.NotFound || !errors.Is(e, root) {
+		t.Fatal(e)
+	}
+}
+
+func BenchmarkLookup(b *testing.B) {
+	for _, depth := range []int{0, 8, 64} {
+		b.Run(fmt.Sprintf("depth%d", depth), func(b *testing.B) {
+			var err error = errorsx.New(errorsx.NotFound, "Item.Missing")
+			for range depth {
+				err = fmt.Errorf("op: %w", err)
+			}
+			err = errors.Join(errors.New("other"), err)
+			b.ReportAllocs()
+			for b.Loop() {
+				if _, ok := errorsx.Lookup(err); !ok {
+					b.Fatal("missing classification")
+				}
+			}
+		})
+	}
+}

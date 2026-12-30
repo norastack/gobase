@@ -141,7 +141,7 @@ func TestMutualTLS(t *testing.T) {
 			httpClient := http.Client{Timeout: 3 * time.Second, Transport: &http.Transport{TLSClientConfig: c, DisableKeepAlives: true}}
 			r, err := httpClient.Get("https://" + e.Addr())
 			if err == nil {
-				r.Body.Close()
+				err = r.Body.Close()
 			}
 			return err
 		}

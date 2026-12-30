@@ -33,7 +33,9 @@ func ExampleWithHeaders() {
 	if err != nil {
 		panic(err)
 	}
-	resp.Body.Close()
+	if err := resp.Body.Close(); err != nil {
+		panic(err)
+	}
 	// Output: resource.show
 }
 
@@ -115,10 +117,10 @@ func TestRedirect(t *testing.T) {
 			t.Error("missing metadata")
 		}
 		if r.URL.Path == "/" {
-			http.Redirect(w, r, "/next", 302)
+			http.Redirect(w, r, "/next", http.StatusFound)
 			return
 		}
-		http.Redirect(w, r, other.URL, 302)
+		http.Redirect(w, r, other.URL, http.StatusFound)
 	}))
 	defer local.Close()
 	tr, err := httpclient.WithHeaders(http.DefaultTransport, local.URL, http.Header{"X-Client": {"probe"}})
@@ -142,19 +144,27 @@ func TestRedirect(t *testing.T) {
 }
 
 func TestIPv6(t *testing.T) {
-	tr, err := httpclient.WithHeaders(trip(func(r *http.Request) (*http.Response, error) {
+	next := trip(func(r *http.Request) (*http.Response, error) {
 		return &http.Response{StatusCode: 204, Body: http.NoBody}, nil
-	}), "https://[::1]", http.Header{"X-Client": {"probe"}})
-	if err != nil {
-		t.Fatal(err)
+	})
+	for _, base := range []string{"https://[2001:0db8::1]", "https://[2001:0db8::1]:443"} {
+		tr, err := httpclient.WithHeaders(next, base, http.Header{"X-Client": {"probe"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, url := range []string{"https://[2001:db8::1]", "https://[2001:0db8::1]:443/path", "https://[2001:db8::1]:443"} {
+			resp, err := (&http.Client{Transport: tr}).Get(url)
+			if err != nil {
+				t.Fatal(url, err)
+			}
+			if err := resp.Body.Close(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, url := range []string{"https://[2001:db8::2]", "https://[2001:db8::1]:8443", "http://[2001:db8::1]:443"} {
+			if _, err := (&http.Client{Transport: tr}).Get(url); !errors.Is(err, httpclient.ErrOrigin) {
+				t.Fatal(url, err)
+			}
+		}
 	}
-	req, err := http.NewRequest("GET", "https://[::1]:443/path", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp, err := tr.RoundTrip(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp.Body.Close()
 }

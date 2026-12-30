@@ -29,7 +29,11 @@ func TestRealBindParameters(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer pool.Close()
+	defer func() {
+		if err := pool.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 	if err := db.Exec("CREATE TABLE accounts (credential TEXT)").Error; err != nil {
 		t.Fatal(err)
 	}

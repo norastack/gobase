@@ -54,6 +54,10 @@ func origin(u *url.URL) string {
 	if err != nil {
 		return ""
 	}
+	// Normalize literal IPs after validation and default-port expansion.
+	if addr, err := netip.ParseAddrPort(authority); err == nil {
+		authority = addr.String()
+	}
 	return u.Scheme + "://" + strings.ToLower(authority)
 }
 

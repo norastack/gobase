@@ -2,6 +2,7 @@ package httpapi_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/norastack/gobase/errorsx"
 	"github.com/norastack/gobase/errorsx/httperror"
@@ -128,4 +130,47 @@ func ExampleDecoder_Decode() {
 	}
 	fmt.Println(w.Body.String())
 	// Output: {"enabled":false}
+}
+
+func TestValidateClassification(t *testing.T) {
+	for _, tc := range []struct {
+		failure error
+		status  int
+	}{
+		{validation.Validate(validation.Range("n", 1, 1, 0)), 500},
+		{fmt.Errorf("config: %w", validation.ErrField), 500},
+		{errors.New("PRIVATE"), 500},
+		{validation.Validate(validation.Range("n", 1, 2, 3)), 400},
+		{errorsx.New(errorsx.InvalidArgument, "BadInput"), 400},
+		{errorsx.WrapKind(errorsx.Conflict, errors.New("PRIVATE")), 409},
+	} {
+		d := httpapi.Decoder[int]{MaxBytes: 10, Validate: func(*int) error { return tc.failure }}
+		v, err := d.Decode(request("1"))
+		w := httptest.NewRecorder()
+		if v != 0 || !errors.Is(err, tc.failure) || httpapi.WriteError(w, httperror.Mapper{}, err) != nil || w.Code != tc.status || strings.Contains(w.Body.String(), "PRIVATE") {
+			t.Fatal(tc, err, w.Code, w.Body)
+		}
+	}
+}
+
+func FuzzDecode(f *testing.F) {
+	for _, body := range []string{`{"enabled":false}`, "null", "[]{}", "1", "\xff", strings.Repeat(" ", 257)} {
+		f.Add(body, "application/json")
+	}
+	f.Fuzz(func(t *testing.T, body, media string) {
+		r := request(body)
+		r.ContentLength = -1
+		r.Header.Set("Content-Type", media)
+		d := httpapi.Decoder[any]{MaxBytes: 256}
+		got, err := d.Decode(r)
+		if err != nil {
+			if got != nil || (httperror.Mapper{}).Map(err).Status != 400 {
+				t.Fatal(got, err)
+			}
+			return
+		}
+		if got == nil || len(body) > 256 || !utf8.ValidString(body) || !json.Valid([]byte(body)) {
+			t.Fatal("accepted invalid body")
+		}
+	})
 }

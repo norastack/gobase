@@ -42,7 +42,7 @@ func register(c Config, name string) (groups *NamedFlagSets, err error) {
 		if r := recover(); r != nil {
 			msg, ok := r.(string)
 			if !ok || msg == "" || strings.TrimSpace(groups.diagnostics.String()) != msg ||
-				!(strings.Contains(msg, "flag redefined:") || strings.Contains(msg, "shorthand")) {
+				!strings.Contains(msg, "flag redefined:") && !strings.Contains(msg, "shorthand") {
 				panic(r)
 			}
 			err = fmt.Errorf("app: %s", msg)

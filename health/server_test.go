@@ -224,7 +224,11 @@ func TestValidationAndBindFailures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer ln.Close()
+	defer func() {
+		if err := ln.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 	s := newServer(t, health.Config{Address: ln.Addr().String()})
 	if err := s.Start(t.Context()); err == nil {
 		t.Fatal("expected bind error")

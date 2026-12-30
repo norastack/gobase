@@ -64,8 +64,8 @@ func (c *Catalog) Negotiate(header string) (string, bool) {
 		return c.base, true
 	}
 	type preference struct {
-		tag string
-		q   int
+		tag, fallback string
+		q             int
 	}
 	var prefs []preference
 	for item := range strings.SplitSeq(header, ",") {
@@ -79,7 +79,16 @@ func (c *Catalog) Negotiate(header string) (string, bool) {
 			tag = normalize(tag)
 		}
 		if tag != "" && q >= 0 {
-			prefs = append(prefs, preference{tag, q})
+			p := preference{tag: tag, q: q}
+			if q > 0 && c.messages[tag] == nil {
+				for ancestor := parent(tag); ancestor != ""; ancestor = parent(ancestor) {
+					if c.messages[ancestor] != nil {
+						p.fallback = ancestor
+						break
+					}
+				}
+			}
+			prefs = append(prefs, p)
 		}
 	}
 	if len(prefs) == 0 {
@@ -96,10 +105,10 @@ func (c *Catalog) Negotiate(header string) (string, bool) {
 				r = 0
 			case tag == p.tag || strings.HasPrefix(tag, p.tag+"-"):
 				r = len(p.tag) + 1
-			case p.q > 0 && strings.HasPrefix(p.tag, tag+"-") && c.messages[p.tag] == nil:
+			case p.fallback == tag:
 				r = 1
 			}
-			if r > rank {
+			if r > rank || r == rank && r >= 0 && p.q > q {
 				rank, q, index = r, p.q, i
 			}
 		}

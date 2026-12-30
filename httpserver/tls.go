@@ -85,9 +85,8 @@ func trustedFile(name string) ([]byte, error) {
 		}
 		return nil, ErrTLS
 	}
-	defer file.Close()
 	b, err := io.ReadAll(io.LimitReader(file, (4<<20)+1))
-	if err != nil || len(b) > 4<<20 {
+	if closeErr := file.Close(); err != nil || closeErr != nil || len(b) > 4<<20 {
 		return nil, ErrTLS
 	}
 	return b, nil
@@ -148,8 +147,12 @@ func loadCA(file string) (*x509.CertPool, error) {
 }
 
 func validateTLS(cfg *tls.Config) error {
+	//nolint:staticcheck // Reject legacy certificate overrides that bypass the validated chains.
+	if cfg.NameToCertificate != nil {
+		return ErrTLS
+	}
 	if len(cfg.Certificates) == 0 || cfg.GetCertificate != nil || cfg.GetConfigForClient != nil ||
-		cfg.NameToCertificate != nil || cfg.InsecureSkipVerify || cfg.MinVersion != 0 && cfg.MinVersion != tls.VersionTLS12 && cfg.MinVersion != tls.VersionTLS13 ||
+		cfg.InsecureSkipVerify || cfg.MinVersion != 0 && cfg.MinVersion != tls.VersionTLS12 && cfg.MinVersion != tls.VersionTLS13 ||
 		cfg.MaxVersion != 0 && (cfg.MaxVersion < cfg.MinVersion || cfg.MaxVersion != tls.VersionTLS12 && cfg.MaxVersion != tls.VersionTLS13) {
 		return ErrTLS
 	}

@@ -31,12 +31,12 @@ func (o *options) Flags() (g cliflag.NamedFlagSets) {
 }
 func (o *options) Complete() error { o.order = append(o.order, "complete"); return nil }
 
-var invalid = errors.New("bad address")
+var errInvalid = errors.New("bad address")
 
 func (o *options) Validate() []error {
 	o.order = append(o.order, "validate")
 	if o.Addr == "bad" {
-		return []error{invalid}
+		return []error{errInvalid}
 	}
 	return nil
 }
@@ -71,7 +71,7 @@ func TestNativeOptions(t *testing.T) {
 				t.Fatal(o, err)
 			}
 		default:
-			if !errors.Is(err, invalid) || !slices.Equal(o.order, []string{"complete", "validate"}) {
+			if !errors.Is(err, errInvalid) || !slices.Equal(o.order, []string{"complete", "validate"}) {
 				t.Fatal(o, err)
 			}
 		}

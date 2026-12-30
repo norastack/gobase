@@ -79,10 +79,10 @@ func Range[T interface {
 	~int | ~int8 | ~int16 | ~int32 | ~int64 |
 		~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~float32 | ~float64
 }](field string, value, low, high T) Check {
-	if !(low <= high) {
-		return Check{}
+	if low <= high {
+		return Check{field, "Range", low <= value && value <= high}
 	}
-	return Check{field, "Range", low <= value && value <= high}
+	return Check{}
 }
 
 // Validate collects all failed checks. Invalid and duplicate declarations

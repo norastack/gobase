@@ -111,7 +111,7 @@ func TestProtectedEndpoint(t *testing.T) {
 		}
 		response, err := client.Do(r)
 		check(err)
-		defer response.Body.Close()
+		defer func() { check(response.Body.Close()) }()
 		body, err := io.ReadAll(response.Body)
 		check(err)
 		if response.StatusCode != status || raw != "" && strings.Contains(string(body), raw) {

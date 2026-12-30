@@ -9,9 +9,11 @@ import (
 
 	"github.com/norastack/gobase/errorsx"
 	"github.com/norastack/gobase/errorsx/grpcerror"
+	"github.com/norastack/gobase/errorsx/httperror"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/anypb"
 )
 
 var entry = grpcerror.Entry{Kind: errorsx.Conflict, Reason: "Item.Conflict", WireReason: "ITEM_CONFLICT", Message: "Please refresh"}
@@ -86,4 +88,42 @@ func ExampleMapper_Encode() {
 	s := status.Convert(m.Encode(errorsx.New(errorsx.NotFound, "ITEM_MISSING")))
 	fmt.Println(s.Code(), s.Message())
 	// Output: NotFound Missing item
+}
+
+func TestGenericStatusCannotAcquireBusinessReason(t *testing.T) {
+	e := grpcerror.Entry{Kind: errorsx.NotFound, Reason: "NotFound", WireReason: "ITEM_MISSING", Message: "specific item"}
+	m, err := grpcerror.New("example.test", e)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := httperror.New(httperror.Entry{Kind: e.Kind, Reason: e.Reason, Message: e.Message})
+	if err != nil {
+		t.Fatal(err)
+	}
+	valid := status.Convert(m.Encode(errorsx.New(e.Kind, e.Reason)))
+	if got := h.Map(m.Decode(valid.Err())); got.Message != e.Message {
+		t.Fatal(got)
+	}
+	info := valid.Proto().Details[0]
+	bad := &anypb.Any{TypeUrl: info.TypeUrl, Value: []byte{255}}
+	foreign, err := anypb.New(&errdetails.ErrorInfo{Domain: "other.test", Reason: e.WireReason})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, details := range [][]*anypb.Any{nil, {bad}, {info, bad}, {bad, info}, {info, info}, {foreign}, {info, foreign}} {
+		p := valid.Proto()
+		p.Details = details
+		wire := status.FromProto(p).Err()
+		decoded := m.Decode(wire)
+		c, ok := errorsx.Lookup(decoded)
+		if !ok || c.Kind() != e.Kind || c.Reason() != "unknown" || !errors.Is(decoded, wire) {
+			t.Fatal("lost generic status", c)
+		}
+		if got := h.Map(decoded); got.Status != 404 || got.Message != "Not Found" {
+			t.Fatal(got)
+		}
+		if got := status.Convert(m.Encode(decoded)); got.Code() != codes.NotFound || got.Message() != "NotFound" || len(got.Details()) != 0 {
+			t.Fatal(got)
+		}
+	}
 }

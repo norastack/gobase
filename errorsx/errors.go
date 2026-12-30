@@ -81,6 +81,19 @@ func Wrap(kind Kind, reason string, cause error) error {
 	return e
 }
 
+// WrapKind classifies cause without assigning a business reason. Reason
+// and LogCode return "unknown", which cannot match public reason tables.
+// A nil cause returns nil.
+func WrapKind(kind Kind, cause error) error {
+	if cause == nil {
+		return nil
+	}
+	if int(kind) >= len(names) {
+		kind = Unknown
+	}
+	return &Error{kind: kind, reason: "unknown", cause: cause}
+}
+
 // Kind returns the category, or Unknown for a nil or unclassified error.
 func (e *Error) Kind() Kind {
 	if e == nil {

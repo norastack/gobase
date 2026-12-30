@@ -92,28 +92,23 @@ func (m Mapper) Decode(err error) error {
 	}
 	var remote interface{ GRPCStatus() *status.Status }
 	if !errors.As(err, &remote) {
-		return errorsx.Wrap(errorsx.Internal, "Internal", err)
+		return errorsx.WrapKind(errorsx.Internal, err)
 	}
 	s := remote.GRPCStatus()
 	if s == nil {
-		return errorsx.Wrap(errorsx.Internal, "Internal", err)
+		return errorsx.WrapKind(errorsx.Internal, err)
 	}
 	kind := localKind(s.Code())
-	var info *errdetails.ErrorInfo
-	for _, detail := range s.Details() {
-		if d, ok := detail.(*errdetails.ErrorInfo); ok {
-			if info != nil {
-				return errorsx.Wrap(kind, kind.String(), err)
-			}
-			info = d
-		}
-	}
-	if info != nil && info.Domain == m.domain {
+	// Inspect the original Any list before decoding. Details() turns
+	// malformed payloads into errors and can hide a second ErrorInfo.
+	details := s.Proto().GetDetails()
+	var info errdetails.ErrorInfo
+	if len(details) == 1 && details[0] != nil && details[0].UnmarshalTo(&info) == nil && info.Domain == m.domain {
 		if entry, ok := m.byWire[info.Reason]; ok && entry.Kind == kind {
 			return errorsx.Wrap(kind, entry.Reason, err)
 		}
 	}
-	return errorsx.Wrap(kind, kind.String(), err)
+	return errorsx.WrapKind(kind, err)
 }
 
 var codesByKind = map[errorsx.Kind]codes.Code{

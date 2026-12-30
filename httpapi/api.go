@@ -29,6 +29,8 @@ type Binder[T any] func(*http.Request, *T) error
 
 // Decoder binds JSON first, then query and path, then validates the complete
 // value. A zero MaxBytes selects query/path only. Share only safe callbacks.
+// Validate should classify invalid input with errorsx.InvalidArgument.
+// Unclassified validation failures are treated as internal errors.
 type Decoder[T any] struct {
 	MaxBytes           int64
 	AllowUnknownFields bool
@@ -68,9 +70,12 @@ func (d Decoder[T]) Decode(r *http.Request) (T, error) {
 	if d.Validate != nil {
 		if err := d.Validate(&value); err != nil {
 			if e, ok := errorsx.Lookup(err); ok {
+				if !errorsx.ValidReason(e.Reason()) {
+					return zero, errorsx.WrapKind(e.Kind(), err)
+				}
 				return zero, errorsx.Wrap(e.Kind(), e.Reason(), err)
 			}
-			return zero, errorsx.Wrap(errorsx.InvalidArgument, "InvalidArgument.Validation", err)
+			return zero, errorsx.WrapKind(errorsx.Internal, err)
 		}
 	}
 	if err := r.Context().Err(); err != nil {
@@ -81,8 +86,9 @@ func (d Decoder[T]) Decode(r *http.Request) (T, error) {
 
 func (d Decoder[T]) decodeJSON(r *http.Request, dst *T) error {
 	media, params, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
-	if err != nil || len(r.Header.Values("Content-Type")) != 1 ||
-		media != "application/json" && !(strings.HasPrefix(media, "application/") && strings.HasSuffix(media, "+json") && len(media) > len("application/+json")) ||
+	jsonMedia := media == "application/json" ||
+		strings.HasPrefix(media, "application/") && strings.HasSuffix(media, "+json") && len(media) > len("application/+json")
+	if err != nil || len(r.Header.Values("Content-Type")) != 1 || !jsonMedia ||
 		params["charset"] != "" && !strings.EqualFold(params["charset"], "utf-8") {
 		return errorsx.Wrap(errorsx.InvalidArgument, "InvalidArgument.MediaType", ErrMediaType)
 	}
@@ -141,9 +147,9 @@ func WriteError(w http.ResponseWriter, m httperror.Mapper, err error) error {
 	if c, ok := errorsx.Lookup(err); ok && c.Kind() == errorsx.InvalidArgument {
 		switch {
 		case c.Reason() == "InvalidArgument.TooLarge" && errors.Is(err, ErrTooLarge):
-			response = httperror.Response{Status: 413, Code: "TooLarge", Message: http.StatusText(413)}
+			response = httperror.Response{Status: http.StatusRequestEntityTooLarge, Code: "TooLarge", Message: http.StatusText(http.StatusRequestEntityTooLarge)}
 		case c.Reason() == "InvalidArgument.MediaType" && errors.Is(err, ErrMediaType):
-			response = httperror.Response{Status: 415, Code: "UnsupportedMediaType", Message: http.StatusText(415)}
+			response = httperror.Response{Status: http.StatusUnsupportedMediaType, Code: "UnsupportedMediaType", Message: http.StatusText(http.StatusUnsupportedMediaType)}
 		}
 	}
 	w.Header().Set("Cache-Control", "no-store")
