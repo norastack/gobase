@@ -177,6 +177,7 @@ def verify(env, password):
         expected.add(("sqlpool", "TestDrivers/" + database))
         expected.add(("distlock", "TestBackends/" + database))
     expected.add(("distlock", "TestBackends/GOBASE_REDIS_ADDR"))
+    expected.add(("kafkaclient", "TestIntegration/Rebalance"))
     missing = expected - passed
     if result.returncode or skipped or missing:
         for line in failures[-80:]:

@@ -21,6 +21,8 @@ import (
 func clearEnv(t *testing.T) {
 	t.Setenv(api.HTTPTokenEnvName, "")
 	t.Setenv(api.HTTPTokenFileEnvName, "")
+	t.Setenv(api.HTTPNamespaceEnvName, "")
+	t.Setenv(api.HTTPPartitionEnvName, "")
 }
 func fixture(t *testing.T, h http.HandlerFunc) *Client {
 	t.Helper()
@@ -48,7 +50,9 @@ func TestProbe(t *testing.T) {
 		t.Fatal("implicit token")
 	}
 	t.Setenv(api.HTTPTokenEnvName, "")
-	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { http.Error(w, "SYNTHETIC", 500) }))
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "SYNTHETIC", http.StatusInternalServerError)
+	}))
 	defer s.Close()
 	c.Address = s.Listener.Addr().String()
 	if _, err := Open(t.Context(), c); !errors.Is(err, ErrProbe) || strings.Contains(err.Error(), "SYNTHETIC") {
@@ -64,14 +68,14 @@ func TestRegisterRollback(t *testing.T) {
 		defer mu.Unlock()
 		switch {
 		case r.URL.Path == "/v1/status/leader":
-			fmt.Fprint(w, `"127.0.0.1:8300"`)
+			_, _ = fmt.Fprint(w, `"127.0.0.1:8300"`)
 		case r.URL.Path == "/v1/agent/service/register":
 			var reg api.AgentServiceRegistration
 			if json.NewDecoder(r.Body).Decode(&reg) != nil {
 				t.Error("body")
 			}
 			attempted = reg.ID
-			http.Error(w, "SYNTHETIC", 500)
+			http.Error(w, "SYNTHETIC", http.StatusInternalServerError)
 		case strings.HasPrefix(r.URL.Path, "/v1/agent/service/deregister/"):
 			removed = strings.TrimPrefix(r.URL.Path, "/v1/agent/service/deregister/")
 		default:
@@ -113,7 +117,7 @@ func TestLost(t *testing.T) {
 	count := 0
 	client := fixture(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/v1/status/leader" {
-			fmt.Fprint(w, `"127.0.0.1:8300"`)
+			_, _ = fmt.Fprint(w, `"127.0.0.1:8300"`)
 			return
 		}
 		if strings.Contains(r.URL.Path, "/check/update/") {
@@ -121,7 +125,7 @@ func TestLost(t *testing.T) {
 			defer mu.Unlock()
 			count++
 			if count > 1 {
-				http.Error(w, "denied", 403)
+				http.Error(w, "denied", http.StatusForbidden)
 			}
 		}
 	})
@@ -158,7 +162,11 @@ func TestIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer client.Close()
+	defer func() {
+		if err := client.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 	newReg := func() *Registrar {
 		r, e := NewRegistrar(client.Client, 3*time.Second)
 		if e != nil {
@@ -172,7 +180,11 @@ func TestIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer watch.Stop()
+	defer func() {
+		if err := watch.Stop(); err != nil {
+			t.Error(err)
+		}
+	}()
 	next := make(chan error, 1)
 	go func() {
 		list, e := watch.Next()
@@ -184,7 +196,7 @@ func TestIntegration(t *testing.T) {
 	if err = a.Register(ctx, i); err != nil {
 		t.Fatal(err)
 	}
-	defer a.Deregister(ctx, i)
+	defer func() { _ = a.Deregister(ctx, i) }()
 	if e := <-next; e != nil {
 		t.Fatal(e)
 	}
@@ -201,7 +213,7 @@ func TestIntegration(t *testing.T) {
 	if err = b.Register(ctx, i); err != nil {
 		t.Fatal(err)
 	}
-	defer b.Deregister(ctx, i)
+	defer func() { _ = b.Deregister(ctx, i) }()
 	var wg sync.WaitGroup
 	for range 8 {
 		wg.Go(func() {
@@ -246,7 +258,7 @@ func TestDeregisterWaiterDeadline(t *testing.T) {
 	client := fixture(t, func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.URL.Path == "/v1/status/leader":
-			fmt.Fprint(w, `"127.0.0.1:8300"`)
+			_, _ = fmt.Fprint(w, `"127.0.0.1:8300"`)
 		case strings.HasPrefix(r.URL.Path, "/v1/agent/service/deregister/"):
 			close(entered)
 			<-release

@@ -15,7 +15,11 @@ func TestDisabledRetriesRequired(t *testing.T) {
 		t.Run(fmt.Sprint(retries), func(t *testing.T) {
 			t.Parallel()
 			c := redis.NewClient(&redis.Options{Addr: "127.0.0.1:6379", MaxRetries: retries, ContextTimeoutEnabled: true})
-			defer c.Close()
+			defer func() {
+				if err := c.Close(); err != nil {
+					t.Error(err)
+				}
+			}()
 			if _, err := redislease.New(c, ""); !errors.Is(err, distlock.ErrInvalid) {
 				t.Fatal(err)
 			}

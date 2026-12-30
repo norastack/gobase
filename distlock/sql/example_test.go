@@ -17,7 +17,11 @@ func ExampleBackend_Acquire() {
 	if err != nil {
 		panic(err)
 	}
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			panic(err)
+		}
+	}()
 	backend, err := sqllease.New(db, sqllease.Postgres)
 	if err != nil {
 		panic(err)

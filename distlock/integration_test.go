@@ -36,7 +36,11 @@ func TestBackends(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				defer c.Close()
+				defer func() {
+					if err := c.Close(); err != nil {
+						t.Error(err)
+					}
+				}()
 				b, err := redislease.New(c, "test:")
 				if err != nil {
 					t.Fatal(err)
@@ -52,7 +56,11 @@ func TestBackends(t *testing.T) {
 			if err != nil {
 				t.Fatal("failed to open pool")
 			}
-			defer db.Close()
+			defer func() {
+				if err := db.Close(); err != nil {
+					t.Error(err)
+				}
+			}()
 			b, err := sqllease.New(db, dialect)
 			if err != nil {
 				t.Fatal(err)
@@ -90,7 +98,7 @@ func verifyBackend(t *testing.T, ctx context.Context, b distlock.Backend) {
 		t.Fatalf("acquired %d times", n)
 	}
 	owner := <-wins
-	defer owner.Release(ctx)
+	defer func() { _ = owner.Release(ctx) }()
 	// A low-level claim simulates a paused holder with no renewal worker.
 	paused := rand.Text()
 	if ok, err := b.Claim(ctx, paused, "first", time.Second); err != nil || !ok {
@@ -127,7 +135,7 @@ func verifyGuard(t *testing.T, ctx context.Context, b *sqllease.Backend, db *sql
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer a.Release(ctx)
+	defer func() { _ = a.Release(ctx) }()
 	bind := "?"
 	if dialect == sqllease.Postgres {
 		bind = "$1"
@@ -176,7 +184,7 @@ func verifyGuard(t *testing.T, ctx context.Context, b *sqllease.Backend, db *sql
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer successor.Release(ctx)
+	defer func() { _ = successor.Release(ctx) }()
 	ran := false
 	if err = a.WithinTx(ctx, func(tx *sql.Tx) error { ran = true; return insert(tx, 3) }); ran || !errors.Is(err, distlock.ErrLost) {
 		t.Fatal("authorized previous owner", err)
@@ -200,7 +208,7 @@ func verifyGuard(t *testing.T, ctx context.Context, b *sqllease.Backend, db *sql
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer paused.Release(ctx)
+	defer func() { _ = paused.Release(ctx) }()
 	err = paused.WithinTx(ctx, func(tx *sql.Tx) error {
 		if err := insert(tx, 8); err != nil {
 			return err

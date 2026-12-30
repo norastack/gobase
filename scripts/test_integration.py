@@ -58,12 +58,18 @@ class IntegrationTest(unittest.TestCase):
                 names += [test + "/GOBASE_MYSQL_DSN", test + "/GOBASE_POSTGRES_DSN"]
             if package == "distlock":
                 names.append(test + "/GOBASE_REDIS_ADDR")
+            if package == "kafkaclient":
+                names.append(test + "/Rebalance")
             for name in names:
                 events.append({"Test": name, "Action": "pass",
                                "Package": "github.com/norastack/gobase/" + package})
         with patch.object(integration.subprocess, "run") as run, redirect_stdout(io.StringIO()):
             run.return_value = subprocess.CompletedProcess([], 0, "\n".join(map(json.dumps, events)))
             integration.verify({}, "synthetic-value")
+            run.return_value = subprocess.CompletedProcess([], 0, "\n".join(
+                json.dumps(e) for e in events if e["Test"] != "TestIntegration/Rebalance"))
+            with self.assertRaisesRegex(RuntimeError, "TestIntegration/Rebalance"):
+                integration.verify({}, "synthetic-value")
             events[0]["Action"] = "skip"
             events.append({"Action": "output", "Output": "synthetic-value"})
             run.return_value = subprocess.CompletedProcess([], 0, "\n".join(map(json.dumps, events)))

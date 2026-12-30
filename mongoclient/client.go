@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 	"go.mongodb.org/mongo-driver/v2/mongo/readpref"
@@ -70,6 +71,33 @@ func (c Config) options() (*options.ClientOptions, error) {
 	return o, nil
 }
 
+// In a direct connection the driver's single-server selection can send
+// Ping to a secondary even with Primary read preference. Require the server
+// to affirm its role. Standalone servers also report writable primary.
+func probe(ctx context.Context, client *mongo.Client, direct bool) error {
+	if err := client.Ping(ctx, readpref.Primary()); err != nil || !direct {
+		return err
+	}
+	db := client.Database("admin")
+	field := "isWritablePrimary"
+	reply, err := db.RunCommand(ctx, bson.D{{Key: "hello", Value: 1}}).Raw()
+	var cmd mongo.CommandError
+	if errors.As(err, &cmd) && cmd.HasErrorCode(59) { // CommandNotFound on older servers
+		field = "ismaster"
+		reply, err = db.RunCommand(ctx, bson.D{{Key: "isMaster", Value: 1}}).Raw()
+	}
+	if err != nil {
+		return err
+	}
+	writable, _ := reply.Lookup(field).BooleanOK()
+	readOnly, _ := reply.Lookup("readOnly").BooleanOK()
+	secondary, _ := reply.Lookup("secondary").BooleanOK()
+	if !writable || readOnly || secondary {
+		return ErrPing
+	}
+	return nil
+}
+
 // Open returns a caller-owned client. Disconnect it with an independent
 // shutdown context after draining database operations.
 func Open(ctx context.Context, c Config) (*mongo.Client, error) {
@@ -89,7 +117,7 @@ func Open(ctx context.Context, c Config) (*mongo.Client, error) {
 	if err != nil {
 		return nil, errors.Join(ErrConnect, start.Err())
 	}
-	if err = client.Ping(start, readpref.Primary()); err == nil && start.Err() == nil {
+	if err = probe(start, client, o.Direct != nil && *o.Direct); err == nil && start.Err() == nil {
 		return client, nil
 	}
 	budget := start.Err()

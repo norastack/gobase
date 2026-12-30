@@ -1,12 +1,14 @@
 package consulclient
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -220,7 +222,8 @@ func (r *Registrar) Deregister(ctx context.Context, i *registry.ServiceInstance)
 }
 
 // GetService discovers passing instances registered with this adapter.
-// Foreign registrations without the adapter's metadata are skipped.
+// Results are sorted by public ID. Foreign registrations without the
+// adapter's metadata are skipped.
 func (r *Registrar) GetService(ctx context.Context, name string) ([]*registry.ServiceInstance, error) {
 	instances, _, err := r.snapshot(ctx, name, 0)
 	return instances, err
@@ -238,7 +241,11 @@ func (r *Registrar) snapshot(ctx context.Context, name string, index uint64) ([]
 	if err != nil {
 		return nil, 0, errors.Join(ErrDiscovery, ctx.Err())
 	}
-	var out []*registry.ServiceInstance
+	type record struct {
+		instance *registry.ServiceInstance
+		raw      string
+	}
+	var records []record
 	for _, entry := range entries {
 		if entry == nil || entry.Service == nil {
 			continue
@@ -255,7 +262,22 @@ func (r *Registrar) snapshot(ctx context.Context, name string, index uint64) ([]
 		if err != nil || host != entry.Service.Address || p != entry.Service.Port {
 			return nil, 0, ErrDiscovery
 		}
-		out = append(out, i)
+		records = append(records, record{i, raw})
+	}
+	// Consul can reorder the same snapshot. Two registrations can also
+	// temporarily share a public ID during replacement.
+	slices.SortFunc(records, func(a, b record) int {
+		if order := cmp.Compare(a.instance.ID, b.instance.ID); order != 0 {
+			return order
+		}
+		return cmp.Compare(a.raw, b.raw)
+	})
+	var out []*registry.ServiceInstance
+	if len(records) > 0 {
+		out = make([]*registry.ServiceInstance, len(records))
+		for j, record := range records {
+			out[j] = record.instance
+		}
 	}
 	return out, meta.LastIndex, nil
 }

@@ -50,8 +50,11 @@ func ExampleOpen() {
 	if err != nil {
 		panic(err)
 	}
-	defer db.Close()
+
 	fmt.Println(db.Stats().MaxOpenConnections)
+	if err := db.Close(); err != nil {
+		panic(err)
+	}
 	// Output: 4
 }
 
@@ -80,7 +83,10 @@ func TestValidationBeforeAcquisition(t *testing.T) {
 	type wrapper struct{ context.Context }
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	for _, bad := range []context.Context{nil, (*wrapper)(nil), ctx} {
+	if db, err := sqlpool.Open(ctx, c, cfg); db != nil || !errors.Is(err, context.Canceled) || errors.Is(err, sqlpool.ErrProbe) {
+		t.Fatal("canceled before acquisition", db, err)
+	}
+	for _, bad := range []context.Context{nil, (*wrapper)(nil)} {
 		if db, err := sqlpool.Open(bad, c, cfg); err == nil || db != nil {
 			t.Fatal("invalid context")
 		}
@@ -97,7 +103,7 @@ func TestProbeAndCloseFailures(t *testing.T) {
 		{ping: func(context.Context) error { return probe }, closeErr: cleanup},
 	} {
 		db, err := sqlpool.Open(t.Context(), c, sqlpool.Config{MaxOpen: 1, MaxIdle: 1, PingTimeout: time.Second})
-		if db != nil || !errors.Is(err, probe) || !errors.Is(err, cleanup) || c.closed.Load() != 1 {
+		if db != nil || !errors.Is(err, sqlpool.ErrProbe) || !errors.Is(err, probe) || !errors.Is(err, cleanup) || c.closed.Load() != 1 {
 			t.Fatal(db, err, c.closed.Load())
 		}
 		if c.connectErr == nil && c.closedConns.Load() != 1 {
@@ -109,7 +115,7 @@ func TestProbeAndCloseFailures(t *testing.T) {
 func TestTimeoutAndLateSuccess(t *testing.T) {
 	c := &connector{ping: func(ctx context.Context) error { <-ctx.Done(); return ctx.Err() }}
 	cfg := sqlpool.Config{MaxOpen: 1, MaxIdle: 1, PingTimeout: 25 * time.Millisecond}
-	if db, err := sqlpool.Open(t.Context(), c, cfg); db != nil || !errors.Is(err, context.DeadlineExceeded) || c.closed.Load() != 1 {
+	if db, err := sqlpool.Open(t.Context(), c, cfg); db != nil || !errors.Is(err, sqlpool.ErrProbe) || !errors.Is(err, context.DeadlineExceeded) || c.closed.Load() != 1 {
 		t.Fatal(db, err)
 	}
 	parent, cancel := context.WithTimeout(t.Context(), time.Second)
@@ -124,7 +130,7 @@ func TestTimeoutAndLateSuccess(t *testing.T) {
 		cancel()
 		return nil
 	}}
-	if db, err := sqlpool.Open(parent, c, cfg); db != nil || !errors.Is(err, context.Canceled) || c.closedConns.Load() != 1 || c.closed.Load() != 1 {
+	if db, err := sqlpool.Open(parent, c, cfg); db != nil || !errors.Is(err, sqlpool.ErrProbe) || !errors.Is(err, context.Canceled) || c.closedConns.Load() != 1 || c.closed.Load() != 1 {
 		t.Fatal(db, err)
 	}
 }
@@ -136,7 +142,11 @@ func TestLimitsAndClose(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 	if stats := db.Stats(); stats.MaxOpenConnections != 1 || stats.Idle != 0 || c.closedConns.Load() != 1 {
 		t.Fatal(stats)
 	}

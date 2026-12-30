@@ -24,12 +24,15 @@ var (
 )
 
 // Config uses a literal host:port address and an explicit http or https
-// scheme. A supplied ACL token requires HTTPS.
+// scheme. A supplied ACL token requires HTTPS. Namespace and Partition
+// override the corresponding environment settings. Implicit scopes fail
+// validation before any request is sent.
 type Config struct {
-	Address, Scheme string
-	Timeout         time.Duration
-	Token           string      `json:"-"`
-	TLS             *tls.Config `json:"-"`
+	Address, Scheme      string
+	Timeout              time.Duration
+	Token                string      `json:"-"`
+	TLS                  *tls.Config `json:"-"`
+	Namespace, Partition string
 }
 
 func (Config) String() string   { return "consulclient.Config{redacted}" }
@@ -86,8 +89,14 @@ func Open(ctx context.Context, c Config) (*Client, error) {
 	}
 	t := &transport{http: httpTransport}
 	httpClient := &http.Client{Timeout: c.Timeout, Transport: t, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	raw, err := api.NewClient(&api.Config{Address: c.Address, Scheme: c.Scheme, Token: c.Token, Transport: httpTransport, HttpClient: httpClient})
-	if err != nil {
+	cfg := &api.Config{
+		Address: c.Address, Scheme: c.Scheme, Token: c.Token, Transport: httpTransport, HttpClient: httpClient,
+		Namespace: c.Namespace, Partition: c.Partition,
+	}
+	raw, err := api.NewClient(cfg)
+	// NewClient fills empty fields from the process environment. Check the
+	// actual SDK configuration before sending even the leader probe.
+	if err != nil || cfg.Namespace != c.Namespace || cfg.Partition != c.Partition || cfg.Token != c.Token || cfg.TokenFile != "" {
 		httpTransport.CloseIdleConnections()
 		return nil, ErrConfig
 	}

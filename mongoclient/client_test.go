@@ -53,7 +53,11 @@ func TestPingFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer l.Close()
+	defer func() {
+		if err := l.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 	c := Config{URI: "mongodb://test:SYNTHETIC@" + l.Addr().String(), Timeout: 60 * time.Millisecond, CleanupTimeout: time.Second}
 	client, err := Open(t.Context(), c)
 	if client != nil || !errors.Is(err, ErrPing) || strings.Contains(err.Error(), "SYNTHETIC") {

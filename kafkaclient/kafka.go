@@ -7,7 +7,9 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
+	"io"
 	"net"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -43,7 +45,8 @@ func (c Config) dialer() (*kafka.Dialer, error) {
 		return nil, ErrConfig
 	}
 	for _, b := range c.Topic {
-		if !(b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' || b >= '0' && b <= '9' || b == '_' || b == '-' || b == '.') {
+		valid := b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' || b >= '0' && b <= '9' || b == '_' || b == '-' || b == '.'
+		if !valid {
 			return nil, ErrConfig
 		}
 	}
@@ -143,13 +146,18 @@ type WriterConfig struct {
 	BatchBytes             int64
 	BatchTimeout           time.Duration
 	AllowAutoTopicCreation bool
+	// Balancer defaults to LeastBytes. A custom balancer must be non-nil
+	// and safe for concurrent use. Use &kafka.Hash{} for key-based partitioning.
+	Balancer kafka.Balancer `json:"-"`
 }
 
 // Writer owns its private transport and drains accepted messages on close.
 type Writer struct {
 	writer    *kafka.Writer
 	transport *kafka.Transport
-	once      sync.Once
+	mu        sync.Mutex
+	closing   bool
+	writes    sync.WaitGroup
 	done      chan struct{}
 	err       error
 }
@@ -164,9 +172,22 @@ func NewWriter(c WriterConfig) (*Writer, error) {
 		c.Async && c.Completion == nil || c.BatchSize < 0 || c.BatchBytes < 0 || c.BatchTimeout < 0 || c.MaxAttempts < 0 {
 		return nil, ErrConfig
 	}
+	if c.Balancer == nil {
+		c.Balancer = &kafka.LeastBytes{}
+	} else {
+		// A typed nil inside an interface bypasses the default and would
+		// reach the SDK on the first send (including nil BalancerFunc).
+		v := reflect.ValueOf(c.Balancer)
+		switch v.Kind() {
+		case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice, reflect.UnsafePointer:
+			if v.IsNil() {
+				return nil, ErrConfig
+			}
+		}
+	}
 	transport := &kafka.Transport{ClientID: d.ClientID, TLS: d.TLS, SASL: d.SASLMechanism, DialTimeout: d.Timeout}
 	w := &kafka.Writer{
-		Addr: kafka.TCP(c.Brokers...), Topic: c.Topic, Balancer: &kafka.LeastBytes{},
+		Addr: kafka.TCP(c.Brokers...), Topic: c.Topic, Balancer: c.Balancer,
 		RequiredAcks: *c.RequiredAcks, Async: c.Async, Completion: c.Completion,
 		ReadTimeout: c.Timeout, WriteTimeout: c.Timeout, Transport: transport,
 		BatchSize: c.BatchSize, BatchBytes: c.BatchBytes, BatchTimeout: c.BatchTimeout,
@@ -181,6 +202,14 @@ func (w *Writer) WriteMessages(ctx context.Context, messages ...kafka.Message) e
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	w.mu.Lock()
+	if w.closing {
+		w.mu.Unlock()
+		return io.ErrClosedPipe
+	}
+	w.writes.Add(1)
+	w.mu.Unlock()
+	defer w.writes.Done()
 	return w.writer.WriteMessages(ctx, messages...)
 }
 
@@ -190,13 +219,19 @@ func (w *Writer) Stats() kafka.WriterStats { return w.writer.Stats() }
 // Shutdown begins one shared flush. A deadline bounds this caller's wait,
 // not the outstanding sends. A later Close can wait for the same flush.
 func (w *Writer) Shutdown(ctx context.Context) error {
-	w.once.Do(func() {
+	w.mu.Lock()
+	if !w.closing {
+		w.closing = true
 		go func() {
+			// Metadata lookup can still create partition queues. Close the
+			// SDK only when no call can add a queue after its final flush.
+			w.writes.Wait()
 			w.err = w.writer.Close()
 			w.transport.CloseIdleConnections()
 			close(w.done)
 		}()
-	})
+	}
+	w.mu.Unlock()
 	select {
 	case <-w.done:
 		return w.err

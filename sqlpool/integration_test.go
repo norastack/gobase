@@ -49,7 +49,11 @@ func TestDrivers(t *testing.T) {
 			if err != nil {
 				t.Fatal("open failed")
 			}
-			defer raw.Close()
+			defer func() {
+				if err := raw.Close(); err != nil {
+					t.Error("close failed")
+				}
+			}()
 			db, err := gorm.Open(tc.dialect(raw), &gorm.Config{DisableAutomaticPing: true, Logger: logger.Discard,
 				NamingStrategy: schema.NamingStrategy{TablePrefix: "test_" + strings.ToLower(rand.Text()) + "_"},
 			})

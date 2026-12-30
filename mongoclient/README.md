@@ -1,6 +1,6 @@
 # mongoclient · MongoDB v2 启动与探活
 
-通过官方 v2 驱动建立独立池，连接成功后用主节点 Ping 验证可用性。数据库、集合、事务及迁移仍由业务选择。
+通过官方 v2 驱动建立独立池，连接成功后用主节点 Ping 验证可用性。启用 `directConnection=true` 时还会发送 `hello` 核对节点报告的可写状态。仅在服务器不支持该命令时回退到 `isMaster`。独立实例和可写主节点可以通过，从节点和明确报告只读的直连实例返回 ErrPing。探测反映启动时的节点角色，不能保证写权限或后续写入成功。数据库、集合、事务及迁移仍由业务选择。
 
 ```go
 client, err := mongoclient.Open(ctx, mongoclient.Config{

@@ -10,6 +10,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/norastack/gobase/store"
 	gormstore "github.com/norastack/gobase/store/gorm"
@@ -42,7 +43,11 @@ func open(dsn string) (*gorm.DB, func()) {
 		panic(err)
 	}
 	raw.SetMaxOpenConns(1)
-	return db, func() { raw.Close() }
+	return db, func() {
+		if err := raw.Close(); err != nil {
+			panic(err)
+		}
+	}
 }
 
 func ExampleNew() {
@@ -280,6 +285,170 @@ func TestTransaction(t *testing.T) {
 			if _, err = r.Get(t.Context(), "one", id); !errors.Is(err, store.ErrNotFound) {
 				t.Fatal(mode, err)
 			}
+		}
+	}
+}
+
+type fixedTimeKeyItem struct {
+	Tenant    string `gorm:"primaryKey"`
+	UpdatedAt int64  `gorm:"primaryKey;autoIncrement:false;autoUpdateTime:false"`
+	Name      string
+}
+
+func TestManagedColumns(t *testing.T) {
+	db, closeDB := open(":memory:")
+	defer closeDB()
+	cfg := store.Config{Tenant: "tenant", ID: "id", DefaultSize: 1, MaxSize: 10}
+	type encodedTenant struct {
+		Tenant string `gorm:"serializer:json"`
+		ID     int
+	}
+	type encodedID struct {
+		Tenant string
+		ID     int `gorm:"serializer:json;primaryKey"`
+	}
+	type encodedName struct {
+		Tenant string
+		ID     int
+		Name   string `gorm:"serializer:json"`
+	}
+	type timedID struct {
+		Tenant    string
+		UpdatedAt int64 `gorm:"primaryKey;autoIncrement:false"`
+	}
+	type timedTenant struct {
+		Tenant string `gorm:"autoUpdateTime"`
+		ID     int
+	}
+	if _, err := gormstore.New[encodedTenant, int](db, cfg); !errors.Is(err, store.ErrConfig) {
+		t.Fatal("serialized tenant", err)
+	}
+	if _, err := gormstore.New[encodedID, int](db, cfg); !errors.Is(err, store.ErrConfig) {
+		t.Fatal("serialized key", err)
+	}
+	if _, err := gormstore.New[timedTenant, int](db, cfg); !errors.Is(err, store.ErrConfig) {
+		t.Fatal("auto-updated tenant", err)
+	}
+	if _, err := gormstore.New[encodedName, int](db, cfg); err != nil {
+		t.Fatal("serializer outside the allowlists", err)
+	}
+	for _, group := range []*[]string{&cfg.Mutable, &cfg.Filterable, &cfg.Sortable} {
+		*group = []string{"name"}
+		if _, err := gormstore.New[encodedName, int](db, cfg); !errors.Is(err, store.ErrConfig) {
+			t.Fatal("serialized managed column", cfg, err)
+		}
+		*group = nil
+	}
+	cfg.ID = "updated_at"
+	if _, err := gormstore.New[timedID, int64](db, cfg); !errors.Is(err, store.ErrConfig) {
+		t.Fatal("auto-updated key", err)
+	}
+}
+
+func TestSerializedImplicitWrites(t *testing.T) {
+	type timestamp struct {
+		Tenant    string
+		ID        int `gorm:"primaryKey;autoIncrement:false"`
+		Name      string
+		UpdatedAt time.Time `gorm:"serializer:json;type:text"`
+	}
+	type withDefault struct {
+		Tenant string
+		ID     int `gorm:"primaryKey;autoIncrement:false"`
+		Name   string
+		Notes  string `gorm:"serializer:json;default:hello"`
+	}
+	type plain struct {
+		Tenant string
+		ID     int `gorm:"primaryKey;autoIncrement:false"`
+		Name   string
+		Notes  string `gorm:"serializer:json"`
+	}
+	db, closeDB := open(":memory:")
+	defer closeDB()
+	cfg := store.Config{Tenant: "tenant", ID: "id", Mutable: []string{"name"}, DefaultSize: 2, MaxSize: 5}
+	if _, err := gormstore.New[timestamp, int](db, cfg); !errors.Is(err, store.ErrConfig) {
+		t.Fatal("serialized implicit update", err)
+	}
+	if _, err := gormstore.New[withDefault, int](db, cfg); !errors.Is(err, store.ErrConfig) {
+		t.Fatal("serialized default", err)
+	}
+	ctx := t.Context()
+	if err := gormstore.Migrate(ctx, db, &plain{}); err != nil {
+		t.Fatal(err)
+	}
+	r, err := gormstore.New[plain, int](db, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, notes := range []string{"", `notes with "quotes"`} {
+		id := index + 1
+		row := plain{Tenant: "one", ID: id, Name: "before", Notes: notes}
+		if err = r.Create(ctx, "one", &row); err != nil {
+			t.Fatal(err)
+		}
+		if err = r.Update(ctx, "one", id, store.Changes{"name": "after"}); err != nil {
+			t.Fatal(err)
+		}
+		got, err := r.Get(ctx, "one", id)
+		if err != nil || got.Notes != notes || got.Name != "after" {
+			t.Fatal(got, err)
+		}
+	}
+}
+
+func TestIdentityRoundTrip(t *testing.T) {
+	db, closeDB := open(":memory:")
+	defer closeDB()
+	ctx := t.Context()
+	if err := gormstore.Migrate(ctx, db, &fixedTimeKeyItem{}); err != nil {
+		t.Fatal(err)
+	}
+	cfg := store.Config{Tenant: "tenant", ID: "updated_at", Mutable: []string{"name"}, Filterable: []string{"name"}, DefaultSize: 1, MaxSize: 10}
+	r, err := gormstore.New[fixedTimeKeyItem, int64](db, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tenant := range []string{"blue", `"blue"`} {
+		if err = r.Create(ctx, tenant, &fixedTimeKeyItem{Tenant: tenant, UpdatedAt: 7, Name: "old"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const name = `one's "new" name`
+	if err = r.Update(ctx, "blue", 7, store.Changes{"name": name}); err != nil {
+		t.Fatal(err)
+	}
+	for tenant, want := range map[string]string{"blue": name, `"blue"`: "old"} {
+		row, err := r.Get(ctx, tenant, 7)
+		if err != nil || row != (fixedTimeKeyItem{Tenant: tenant, UpdatedAt: 7, Name: want}) {
+			t.Fatal(row, err)
+		}
+		rows, total, err := r.List(ctx, tenant, store.Query{Page: 1, Where: []store.Filter{{Column: "name", Value: want}}})
+		if err != nil || total != 1 || len(rows) != 1 || rows[0] != row {
+			t.Fatal(rows, total, err)
+		}
+	}
+}
+
+func BenchmarkRepositoryUpdate(b *testing.B) {
+	db, closeDB := open(":memory:")
+	defer closeDB()
+	ctx := b.Context()
+	if err := gormstore.Migrate(ctx, db, &item{}); err != nil {
+		b.Fatal(err)
+	}
+	r, err := gormstore.New[item, int](db, config())
+	if err != nil {
+		b.Fatal(err)
+	}
+	if err = r.Create(ctx, "blue", &item{Tenant: "blue", ID: 1}); err != nil {
+		b.Fatal(err)
+	}
+	change := store.Changes{"name": "edited"}
+	b.ReportAllocs()
+	for b.Loop() {
+		if err := r.Update(ctx, "blue", 1, change); err != nil {
+			b.Fatal(err)
 		}
 	}
 }

@@ -20,7 +20,11 @@ func TestInvalidAndCanceled(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { db.Close() })
+	t.Cleanup(func() {
+		if err := db.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	if _, err = sqllease.New(db, "unknown"); !errors.Is(err, distlock.ErrInvalid) {
 		t.Fatal(err)
 	}

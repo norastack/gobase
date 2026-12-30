@@ -40,7 +40,11 @@ func TestConfig(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer l.Close()
+	defer func() {
+		if err := l.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 	client, err := Open(t.Context(), Config{Endpoints: []string{l.Addr().String()}, Timeout: 50 * time.Millisecond})
 	if client != nil || !errors.Is(err, ErrProbe) {
 		t.Fatal(err)
@@ -52,7 +56,11 @@ func TestCancel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer client.Close()
+	defer func() {
+		if err := client.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 	for _, prefix := range []string{"", "/", "foo", "/foo/../etc", "//"} {
 		if _, err := NewRegistrar(client, prefix, 3*time.Second); !errors.Is(err, ErrConfig) {
 			t.Fatal("prefix")
@@ -98,7 +106,11 @@ func TestIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer client.Close()
+	defer func() {
+		if err := client.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 	prefix := "/gobase-test-" + rand.Text()
 	defer func() {
 		if _, err = client.Delete(ctx, prefix+"/", clientv3.WithPrefix()); err != nil {
@@ -118,7 +130,11 @@ func TestIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer watch.Stop()
+	defer func() {
+		if err := watch.Stop(); err != nil {
+			t.Error(err)
+		}
+	}()
 	next := make(chan error, 1)
 	go func() {
 		list, e := watch.Next()
@@ -130,7 +146,7 @@ func TestIntegration(t *testing.T) {
 	if err = a.Register(ctx, i); err != nil {
 		t.Fatal(err)
 	}
-	defer a.Deregister(ctx, i)
+	defer func() { _ = a.Deregister(ctx, i) }()
 	if e := <-next; e != nil {
 		t.Fatal(e)
 	}
@@ -159,7 +175,7 @@ func TestIntegration(t *testing.T) {
 	if err = c.Register(ctx, i); err != nil {
 		t.Fatal(err)
 	}
-	defer c.Deregister(ctx, i)
+	defer func() { _ = c.Deregister(ctx, i) }()
 	var wg sync.WaitGroup
 	for range 12 {
 		wg.Go(func() {

@@ -25,7 +25,10 @@ type Repository[T any, K store.Key] struct {
 
 // New validates model T (a struct, not a pointer) and its database column
 // names. The primary key must be ID alone or ID and Tenant. Tenant must be a
-// string. The deployed schema must enforce the same uniqueness constraints.
+// string. Identity fields cannot be auto-updated. Identity and allowlisted
+// fields must not use serializers because predicates and map updates bind
+// raw values. Serialized fields cannot have defaults or automatic updates.
+// The deployed schema must enforce the same uniqueness constraints.
 func New[T any, K store.Key](db *gorm.DB, cfg store.Config) (*Repository[T, K], error) {
 	if err := checkDB(db); err != nil {
 		return nil, err
@@ -47,19 +50,29 @@ func New[T any, K store.Key](db *gorm.DB, cfg store.Config) (*Repository[T, K], 
 		if field.DBName == "" {
 			continue
 		}
+		// GORM may write raw defaults on create and raw timestamps on map
+		// updates even when a column is outside the repository allowlists.
+		if field.Serializer != nil && (field.AutoUpdateTime != 0 || field.HasDefaultValue) {
+			return nil, store.ErrConfig
+		}
 		folded := strings.ToLower(field.DBName)
 		if seen[folded] {
 			return nil, store.ErrConfig
 		}
 		seen[folded] = true
 	}
-	switch db.Dialector.Name() {
+	switch db.Name() {
 	case "mysql", "sqlite", "postgres":
 	default:
 		return nil, store.ErrConfig
 	}
 	tenant, key := s.FieldsByDBName[cfg.Tenant], s.FieldsByDBName[cfg.ID]
-	if tenant == nil || key == nil || !key.PrimaryKey || !key.Creatable || !tenant.Creatable || !tenant.Readable || !key.Readable ||
+	for _, field := range []*schema.Field{tenant, key} {
+		if field == nil || !field.Creatable || !field.Readable || field.Serializer != nil || field.AutoUpdateTime != 0 {
+			return nil, store.ErrConfig
+		}
+	}
+	if !key.PrimaryKey ||
 		key.FieldType != reflect.TypeFor[K]() || tenant.FieldType != reflect.TypeFor[string]() {
 		return nil, store.ErrConfig
 	}
@@ -71,7 +84,7 @@ func New[T any, K store.Key](db *gorm.DB, cfg store.Config) (*Repository[T, K], 
 	for i, names := range [][]string{cfg.Filterable, cfg.Sortable, cfg.Mutable} {
 		for _, name := range names {
 			field := s.FieldsByDBName[name]
-			if field == nil || !field.Readable || i == 2 && !field.Updatable {
+			if field == nil || !field.Readable || field.Serializer != nil || i == 2 && !field.Updatable {
 				return nil, store.ErrConfig
 			}
 		}
@@ -142,7 +155,7 @@ func identity(db *gorm.DB, name string, value any) *gorm.DB {
 		return db
 	}
 	var expr string
-	switch db.Dialector.Name() {
+	switch db.Name() {
 	case "mysql":
 		expr = "CAST(? AS BINARY) = CAST(? AS BINARY)"
 	case "sqlite":
@@ -269,7 +282,7 @@ func (r *Repository[T, K]) Update(ctx context.Context, tenant string, id K, chan
 			return store.ErrChanges
 		}
 	}
-	return affected(db.Omit(clause.Associations).Updates(map[string]any(changes)))
+	return affected(db.Omit(clause.Associations, r.tenant.DBName, r.key.DBName).Updates(map[string]any(changes)))
 }
 
 // Delete removes a matching row, respecting the model's GORM soft-delete policy.

@@ -39,7 +39,13 @@ func TestProbeClosesSocket(t *testing.T) {
 	opts := &redis.Options{Addr: "synthetic.invalid:6379", MaxRetries: -1, DialerRetries: 1,
 		Dialer: func(context.Context, string, string) (net.Conn, error) {
 			a, b := net.Pipe()
-			go func() { defer b.Close(); io.Copy(io.Discard, b); close(closed) }()
+			go func() {
+				_, _ = io.Copy(io.Discard, b)
+				if err := b.Close(); err != nil {
+					t.Error(err)
+				}
+				close(closed)
+			}()
 			return a, nil
 		},
 	}
@@ -85,7 +91,11 @@ func TestRedis(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer c.Close()
+	defer func() {
+		if err := c.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 	if !c.Options().ContextTimeoutEnabled || c.Options().MaxRetries != 0 || opts.MaxRetries != -1 {
 		t.Fatal("unexpected client options")
 	}
@@ -117,7 +127,11 @@ func TestDefaultProbeBudget(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer ln.Close()
+	defer func() {
+		if err := ln.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 	done := make(chan error, 1)
 	go func() {
 		c, err := ln.Accept()
@@ -125,9 +139,8 @@ func TestDefaultProbeBudget(t *testing.T) {
 			done <- err
 			return
 		}
-		defer c.Close()
 		_, err = io.Copy(io.Discard, c)
-		done <- err
+		done <- errors.Join(err, c.Close())
 	}()
 	start := time.Now()
 	c, err := redisclient.Open(t.Context(), &redis.Options{Addr: ln.Addr().String()}, 150*time.Millisecond)

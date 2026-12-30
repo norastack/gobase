@@ -13,7 +13,11 @@ import (
 
 func ExampleNew() {
 	client := redis.NewClient(&redis.Options{Addr: "127.0.0.1:6379", MaxRetries: -1, ContextTimeoutEnabled: true})
-	defer client.Close()
+	defer func() {
+		if err := client.Close(); err != nil {
+			panic(err)
+		}
+	}()
 	backend, err := redislease.New(client, "app:leases:")
 	if err != nil {
 		panic(err)

@@ -11,6 +11,10 @@ import (
 	"time"
 )
 
+// ErrProbe marks failure after Open acquired the connector and attempted to
+// close the pool. The caller must not close the connector a second time.
+var ErrProbe = errors.New("sqlpool: startup probe failed")
+
 // Config defines the limits for one pool. No defaults are inferred.
 type Config struct {
 	MaxOpen     int           // Required, positive.
@@ -39,7 +43,8 @@ func (c Config) Validate() error {
 
 // Open validates cfg, connector and ctx before taking ownership of connector.
 // Supply a dedicated connector. After validation the pool owns it, even if
-// probing fails. The caller must close the returned pool on success.
+// probing fails. Use errors.Is(err, ErrProbe) to distinguish these failures
+// from pre-acquisition errors. Close the returned pool on success.
 //
 // The driver must honor cancellation. PingContext only verifies connection
 // acquisition for connections that do not implement driver.Pinger.
@@ -92,5 +97,6 @@ func isNil(v any) bool {
 // Keep driver diagnostics available to errors.Is/As without printing secrets.
 type probeError struct{ cause error }
 
-func (*probeError) Error() string   { return "sqlpool: startup probe failed" }
-func (e *probeError) Unwrap() error { return e.cause }
+func (*probeError) Error() string        { return ErrProbe.Error() }
+func (*probeError) Is(target error) bool { return target == ErrProbe }
+func (e *probeError) Unwrap() error      { return e.cause }
