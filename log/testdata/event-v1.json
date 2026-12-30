@@ -1,0 +1,1 @@
+{"level":"INFO","msg":"batch completed","service":"worker","schema_version":1,"component":"purge","request_id":"req_1","duration_ms":0.85,"rows":2,"auth.token":"[REDACTED]"}
