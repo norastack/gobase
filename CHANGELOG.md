@@ -1,5 +1,16 @@
 # 变更记录
 
+## 未发布 · GoUtils 拆包
+
+- 新增 errorsx、validation、i18n 及 HTTP、gRPC 错误映射。稳定分类和可公开文案分开声明。
+- 新增 HTTP、gRPC 生命周期与网关、Kratos 传输适配、请求绑定、CLI 流、可信代理与限定源站请求头。
+- 新增 authn、JWT 签发验证、内存和 Redis 撤销表、按域授权及策略刷新。旧令牌和权限模型需要显式迁移。
+- 提供私有 Prometheus 指标、HTTP 采集、实例级追踪与 OTLP/gRPC 导出。
+- 新增 SQL 池、MySQL 和 PostgreSQL 连接器、分页、租户仓储及 GORM 事务适配。新增 Redis、Kafka、MongoDB、etcd 与 Consul 客户端。
+- 新增 SQL 与 Redis 租约、可取消的重试和轮询、进程内调度与 ID 生成。数据库保护写入需在同库事务中执行。
+- 提供文件原子替换、路径、指针、集合、字段复制和语义版本筛选。升级 x/net 到 v0.64.0。
+- 增加[独立组合示例](examples/protected/README.md)、[迁移对照](docs/goutils/migration.md)和[拆包评审](docs/goutils/README.md)。此处不更改 v0.2.0 的发布内容。
+
 ## [v0.2.0](https://github.com/norastack/gobase/releases/tag/v0.2.0) · 2026-12-31
 
 - 提供可选 `Reload[T]` 目录监听，按启动优先级合并新快照，校验失败保留旧配置，兼容原子保存及 ConfigMap 投射卷切换。

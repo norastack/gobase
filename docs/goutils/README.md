@@ -4,6 +4,29 @@
 
 [从旧调用迁移](migration.md) · [按场景选择新包](../../README.md#按场景选包) · [实现范围与验收条件](implementation.md)
 
+## 交付清单
+
+本轮新增 **43 个可导入包**，与 v0.2.0 的 14 个包合计 57 个。另有一个[受保护接口的端到端示例](../../examples/protected/README.md)，不计入库包。测试目录计数会显示 58 项。
+
+| 场景 | 新增包与使用方法 | 重点行为 |
+| --- | --- | --- |
+| 业务错误、校验与语言 | [errorsx](../../errorsx/README.md)、[errorsx/httperror](../../errorsx/httperror/README.md)、[errorsx/grpcerror](../../errorsx/grpcerror/README.md)、[validation](../../validation/README.md)、[i18n](../../i18n/README.md) | 错误链可追溯，协议原因显式批准，字段值不会进入违规列表 |
+| 服务与传输 | [httpserver](../../httpserver/README.md)、[httpapi](../../httpapi/README.md)、[grpcserver](../../grpcserver/README.md)、[grpcgateway](../../grpcgateway/README.md)、[app/kratos](../../app/kratos/README.md) | 启动冲突、重复注册、强制关闭、连接所有权与实例注销 |
+| 身份与权限 | [authn](../../authn/README.md)、[authn/jwt](../../authn/jwt/README.md)、[authn/redis](../../authn/redis/README.md)、[authz](../../authz/README.md) | 限定发行方、用途与受众，拒绝无匹配策略、过期或已撤销的凭据 |
+| 观测 | [metrics](../../metrics/README.md)、[telemetry](../../telemetry/README.md)、[telemetry/otlpgrpc](../../telemetry/otlpgrpc/README.md) | 标签值有界、导出器归属明确、回环接收端实际收到 Span |
+| 数据访问 | [sqlpool](../../sqlpool/README.md)、[sqlpool/mysql](../../sqlpool/mysql/README.md)、[sqlpool/postgres](../../sqlpool/postgres/README.md)、[pagination](../../pagination/README.md)、[store](../../store/README.md)、[store/gorm](../../store/gorm/README.md) | 池初始化失败回收、页码溢出、同键不同租户的读写隔离 |
+| 中间件 | [redisclient](../../redisclient/README.md)、[mongoclient](../../mongoclient/README.md)、[kafkaclient](../../kafkaclient/README.md)、[etcdclient](../../etcdclient/README.md)、[consulclient](../../consulclient/README.md) | 连接失败的清理，消息确认，注册、发现、续约与注销 |
+| 租约与后台任务 | [distlock](../../distlock/README.md)、[distlock/sql](../../distlock/sql/README.md)、[distlock/redis](../../distlock/redis/README.md)、[schedule](../../schedule/README.md)、[retry](../../retry/README.md)、[id](../../id/README.md) | 争抢单一获胜、过期拒绝、同库条件事务、任务热替换与取消 |
+| 命令与网络 | [cli](../../cli/README.md)、[httpclient](../../httpclient/README.md)、[netx](../../netx/README.md) | 机器输出与诊断分离，原请求不被修改，按可信代理边界取地址 |
+| 值、文件与版本 | [atomicfile](../../atomicfile/README.md)、[filex](../../filex/README.md)、[ptr](../../ptr/README.md)、[stringsx](../../stringsx/README.md)、[structx](../../structx/README.md)、[semver](../../semver/README.md) | 替换前失败不产生半文件，字段复制先校验，按主版本和范围选择标签 |
+
+## 明确保留的差异
+
+- 旧 options 的配置按资源拆分。旧 core 的请求处理迁往标准库 HTTP，字段复制迁往 structx。旧空日志器、包装器与进程级注册表由显式注入替代。复用原有 CLI、日志、探针与版本工具。
+- 共享锁本轮支持 MySQL、PostgreSQL 与单节点 Redis。etcd 和 Consul 负责服务发现。MongoDB 提供客户端。旧库的其他锁后端不自动取得相同保证。Noop 不作为生产降级选项。
+- 不新增全局工具包、Polaris 空配置壳或默认会写仓库文件的命令。旧 addlicense、Bazel 检查和生成器约束详见 [17](17-tooling.md)。业务授权策略、数据迁移、密钥管理与幂等记录归应用。
+- 新包按职责设计，不能直接与 GoUtils 做 import 路径替换。旧 token、短码、日志查询、配置前缀和协议格式要按[迁移步骤](migration.md)核对。
+
 ## 怎么评审
 
 1. 先看[旧包与选项清单](inventory.md)。归档有 50 个库包、5 个命令，pkg/options 单独按 22 个文件拆解。

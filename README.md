@@ -12,7 +12,7 @@ go get github.com/norastack/gobase/app@v0.2.0 github.com/norastack/gobase/health
 
 [日志字段](log/schema.md) · [兼容范围](docs/compatibility.md) · [贡献指南](CONTRIBUTING.md) · [版本与发布](docs/release.md) · [变更记录](CHANGELOG.md) · [安全报告](SECURITY.md) · [MIT](LICENSE)
 
-在仓库根目录运行 `go test -race ./...`，或直接阅读[网关和后台任务示例](log/example_test.go)。
+从 [受保护的文档接口](examples/protected/README.md) 开始了解各包如何配合。运行 `go test -race -v ./examples/protected` 可在本机验证启动、授权、撤销、指标与排空。只接入日志时可参考[网关和后台任务示例](log/example_test.go)。
 
 ## 什么值得放进来
 
@@ -36,6 +36,10 @@ go get github.com/norastack/gobase/app@v0.2.0 github.com/norastack/gobase/health
 | 数据库 | [sqlpool](sqlpool/README.md)、[MySQL](sqlpool/mysql/README.md)、[PostgreSQL](sqlpool/postgres/README.md)、[store](store/README.md)、[GORM](store/gorm/README.md)、[pagination](pagination/README.md) | 池容量、建表、租户、可修改字段、索引和事务边界 |
 | 后台任务 | [schedule](schedule/README.md)、[retry](retry/README.md)、[id](id/README.md) | 重叠运行、幂等条件、机器编号与操作身份 |
 | 共享租约 | [distlock](distlock/README.md)、[SQL](distlock/sql/README.md)、[Redis](distlock/redis/README.md) | 失效期间的操作处理、同库写入检查和跨系统幂等 |
+| 客户端 | [cli](cli/README.md)、[httpclient](httpclient/README.md)、[netx](netx/README.md) | 命令标识、可信代理范围与请求来源 |
+| 服务发现 | [etcdclient](etcdclient/README.md)、[consulclient](consulclient/README.md) | 注册身份、续约、发现与实例失效处置 |
+| 消息与文档数据库 | [kafkaclient](kafkaclient/README.md)、[mongoclient](mongoclient/README.md) | 确认级别、消费组、写入幂等和选主策略 |
+| 数据与路径工具 | [ptr](ptr/README.md)、[stringsx](stringsx/README.md)、[structx](structx/README.md)、[filex](filex/README.md)、[semver](semver/README.md) | 值缺失约定、字段白名单、目录边界与版本范围 |
 | 文件与缓存 | [atomicfile](atomicfile/README.md)、[redisclient](redisclient/README.md) | 所有权、文件权限、缓存一致性和失效策略 |
 
 先以一个 Go Module 和独立小包起步。核心包优先只依赖标准库，驱动有独立升级或隔离需求时再评估子模块。基础包不反向依赖产品、Kubernetes 控制面或 Invar 引擎。

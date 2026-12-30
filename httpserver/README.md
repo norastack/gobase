@@ -20,7 +20,7 @@ return endpoint.Stop(shutdown)
 
 - 需要明确 Handler、地址和正的 ReadHeaderTimeout。支持 tcp、tcp4、tcp6。端口 0 自动分配，空主机绑定通配地址。长流服务自行选择读体、写入期限。New 后不能再修改或独立启停底层服务器。
 - Start 同步绑定，成功后 Addr 返回实际地址。ctx 只约束启动。请求根上下文通过 BaseContext 选择。Done 关闭说明启动失败或 Serve 结束，Err 可读取相应错误。生命周期单次使用，失败后重新创建。
-- Stop 可重复并发调用。首次调用执行 Shutdown，失败后强制 Close，并合并实际错误。后到的调用者可以取消自己的等待。Done 不表示请求全部排空。劫持的连接和独立任务由应用通知并等待。
+- Stop 可重复并发调用。首次调用在后台执行 Shutdown，失败后强制 Close，并合并实际错误。每个调用者都能按自己的期限结束等待，调用超时后关闭工作仍可能继续。Done 仅表示 Serve 已退出，Stopped 关闭表示底层停止调用也已完成。若 BaseContext 等钩子阻塞，实际关闭会延迟，首次调用的期限错误会保留。劫持的连接和独立任务由应用通知并等待。
 - 配合 [app.Lifecycle](../app/lifecycle.go) 时，把 Endpoint 作为组件，RunE 等待上面两个信号。框架负责 Stop，Stop 会报告 Serve 失败。应用负责 [就绪状态](../health/README.md)，启动完成后再接收流量，排空前撤销就绪。
 
 ## TLS
