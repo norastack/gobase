@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	lib "github.com/golang-jwt/jwt/v5"
@@ -150,7 +151,7 @@ func TestStoreFailure(t *testing.T) {
 		if p, err := v.Verify(t.Context(), raw); p != (authn.Principal{}) || err != authn.ErrUnavailable {
 			t.Fatal(p, err)
 		}
-		if err := v.Revoke(t.Context(), raw); err != authn.ErrUnavailable {
+		if err := v.Revoke(t.Context(), raw); !errors.Is(err, authn.ErrUnavailable) {
 			t.Fatal(err)
 		}
 	}
@@ -197,4 +198,61 @@ func TestConcurrent(t *testing.T) {
 		})
 	}
 	wg.Wait()
+}
+
+func TestRevocationResults(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		cfg, pub, _, s, _ := setup(t)
+		raw, err := s.Issue(t.Context(), "test")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, confirmed := range []bool{true, false} {
+			store := failedStore{func(ctx context.Context) error {
+				<-ctx.Done()
+				if confirmed {
+					return nil
+				}
+				return ctx.Err()
+			}}
+			v, err := NewVerifier(cfg, pub, Revocation{Store: store, Timeout: time.Second})
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = v.Revoke(t.Context(), raw)
+			if !errors.Is(err, authn.ErrUnavailable) || errors.Is(err, ErrRevokedLate) != confirmed || confirmed && !errors.Is(err, context.DeadlineExceeded) {
+				t.Fatal(err)
+			}
+		}
+	})
+}
+
+type delayedTimer struct {
+	context.Context
+	at time.Time
+}
+
+func (c delayedTimer) Deadline() (time.Time, bool) { return c.at, true }
+
+func TestLateStoreBeforeTimerNotification(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		cfg, pub, _, s, _ := setup(t)
+		raw, err := s.Issue(t.Context(), "test")
+		if err != nil {
+			t.Fatal(err)
+		}
+		store := failedStore{func(ctx context.Context) error { time.Sleep(time.Millisecond); return ctx.Err() }}
+		v, err := NewVerifier(cfg, pub, Revocation{Store: store, Timeout: time.Second})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx := delayedTimer{t.Context(), time.Now().Add(time.Millisecond)}
+		if p, err := v.Verify(ctx, raw); err != context.DeadlineExceeded || p != (authn.Principal{}) {
+			t.Fatal(p, err)
+		}
+		ctx.at = time.Now().Add(time.Millisecond)
+		if err := v.Revoke(ctx, raw); !errors.Is(err, ErrRevokedLate) || !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatal(err)
+		}
+	})
 }

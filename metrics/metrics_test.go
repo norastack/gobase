@@ -27,7 +27,11 @@ func ExampleNewHTTP() {
 	if err != nil {
 		panic(err)
 	}
-	defer instrument.Close()
+	defer func() {
+		if err := instrument.Close(); err != nil {
+			panic(err)
+		}
+	}()
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /articles/{name}", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(204) })
 	instrument.Middleware(mux).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/articles/guide", nil))
@@ -182,7 +186,11 @@ func TestStreaming(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer h.Close()
+	defer func() {
+		if err := h.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 	run := func(w http.ResponseWriter, fn func(http.ResponseWriter)) {
 		h.Middleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { fn(w) })).ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
 	}
@@ -192,7 +200,9 @@ func TestStreaming(t *testing.T) {
 		if err := http.NewResponseController(w).Flush(); err != nil {
 			t.Fatal(err)
 		}
-		io.WriteString(w, "data: example\n\n")
+		if _, err := io.WriteString(w, "data: example\n\n"); err != nil {
+			t.Fatal(err)
+		}
 		w.WriteHeader(400)
 	})
 	if !w.Flushed || w.Body.String() != "data: example\n\n" {
@@ -231,7 +241,11 @@ func TestScrapeErrorsAndNegotiation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer stop()
+	defer func() {
+		if err := stop(); err != nil {
+			t.Error(err)
+		}
+	}()
 	failed := metrics.Handler(prometheus.GathererFunc(func() ([]*dto.MetricFamily, error) {
 		partial, _ := reg.Gather()
 		return partial, errors.New("private-diagnostic")
@@ -254,7 +268,11 @@ func TestScrapeErrorsAndNegotiation(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer resp.Body.Close()
+		defer func() {
+			if err := resp.Body.Close(); err != nil {
+				t.Error(err)
+			}
+		}()
 		if resp.StatusCode != 200 || resp.Header.Get("Content-Encoding") != "gzip" {
 			t.Fatal(resp.StatusCode, resp.Header)
 		}
@@ -269,9 +287,32 @@ func TestScrapeErrorsAndNegotiation(t *testing.T) {
 			t.Fatal(err)
 		}
 		b, err := io.ReadAll(z)
-		z.Close()
+		if err := z.Close(); err != nil {
+			t.Error(err)
+		}
 		if err != nil || !strings.Contains(string(b), "sample 0") {
 			t.Fatal(err, string(b))
 		}
+	}
+}
+
+func TestRouteMethodSeparator(t *testing.T) {
+	r := metrics.NewRegistry()
+	h, err := metrics.NewHTTP(r, metrics.HTTPConfig{Routes: []string{"/items/{id}"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := h.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	for _, sep := range []string{" ", "\t", " \t "} {
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET"+sep+"/items/{id}", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(204) })
+		h.Middleware(mux).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/items/1", nil))
+	}
+	if got := scrape(t, r); !strings.Contains(got, `http_requests_total{method="GET",route="/items/{id}",status="204"} 3`) {
+		t.Fatal(got)
 	}
 }

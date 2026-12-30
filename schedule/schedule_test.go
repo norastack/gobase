@@ -220,3 +220,80 @@ func TestSecondsAndInterval(t *testing.T) {
 		})
 	}
 }
+
+func TestInvalidUpdatePreservesTiming(t *testing.T) {
+	for _, tc := range []struct {
+		seconds bool
+		spec    string
+	}{{false, "0 2 * * *"}, {true, "0 0 2 * * *"}, {false, "@every 2h"}} {
+		synctest.Test(t, func(t *testing.T) {
+			s, err := schedule.New(schedule.Config{Location: time.UTC, MaxConcurrent: 1, Seconds: tc.seconds})
+			must(t, err)
+			calls := 0
+			job := schedule.Job{Name: "daily", Spec: tc.spec, Run: func(context.Context) error { calls++; return nil }}
+			must(t, s.Add(job))
+			must(t, s.Start(t.Context()))
+			synctest.Wait()
+			for _, item := range []string{"*-5", "?-2/2", "1,,2", ",3", "3,", "*,5", "1,*/2", "1-2-3", "1-?", "5-1", "3,4-5/0", "+5"} {
+				job.Spec = item + " 2 * * *"
+				if tc.seconds {
+					job.Spec = "0 " + job.Spec
+				}
+				if err := s.Update(job); err != schedule.ErrConfig {
+					t.Fatal(job.Spec, err)
+				}
+			}
+			job.Spec = "@every 500ms"
+			if err := s.Update(job); err != schedule.ErrConfig {
+				t.Fatal(err)
+			}
+			if got := s.List(); len(got) != 1 || got[0].Spec != tc.spec {
+				t.Fatal(got)
+			}
+			time.Sleep(179*time.Minute + time.Second)
+			synctest.Wait()
+			must(t, s.Stop(t.Context()))
+			if calls != 1 || s.List()[0].Started != 1 {
+				t.Fatal(tc, calls, s.List())
+			}
+		})
+	}
+}
+
+func FuzzUpdate(f *testing.F) {
+	for _, spec := range []string{"0,2-10/2 8 * JAN,FEB MON-FRI", "*-5 2 * * *", "1,,2 2 * * *", "0 0 2 ? * MON", "@every 2s", "@every 1.5s", "TZ=UTC"} {
+		f.Add(spec, false)
+		f.Add(spec, true)
+	}
+	f.Fuzz(func(t *testing.T, spec string, seconds bool) {
+		s, err := schedule.New(schedule.Config{Location: time.UTC, MaxConcurrent: 1, Seconds: seconds})
+		must(t, err)
+		job := schedule.Job{Name: "job", Spec: "@every 1h", Run: func(context.Context) error { return nil }}
+		must(t, s.Add(job))
+		want := job.Spec
+		job.Spec = spec
+		switch err := s.Update(job); err {
+		case nil:
+			want = spec
+		case schedule.ErrConfig:
+		default:
+			t.Fatal(err)
+		}
+		if got := s.List(); len(got) != 1 || got[0].Spec != want {
+			t.Fatal(got, want)
+		}
+	})
+}
+
+func TestRangeAndListUpdates(t *testing.T) {
+	s := scheduler(t)
+	job := schedule.Job{Name: "daily", Spec: "0 2 * * *", Run: func(context.Context) error { return nil }}
+	must(t, s.Add(job))
+	for _, spec := range []string{"0,15-45/15 8 * JAN,FEB MON-FRI", "*/15 0,12 1-5 * ?", "@every 1h30m"} {
+		job.Spec = spec
+		must(t, s.Update(job))
+		if got := s.List(); len(got) != 1 || got[0].Spec != spec {
+			t.Fatal(got)
+		}
+	}
+}

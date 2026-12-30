@@ -11,6 +11,8 @@ import (
 	"sync/atomic"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/norastack/gobase/internal/ctxcheck"
 )
 
 var (
@@ -178,7 +180,7 @@ func (e *Engine) DecideAtLeast(ctx context.Context, q Request, minVersion uint64
 }
 
 func decide(ctx context.Context, s *snapshot, q Request, minVersion uint64) (Decision, error) {
-	if err := ctx.Err(); err != nil {
+	if err := ctxcheck.Err(ctx); err != nil {
 		return Decision{}, err
 	}
 	if !valid(q.Subject) || !valid(q.Namespace) || !valid(q.Kind) || !valid(q.Action) || q.Name != "" && !valid(q.Name) {
@@ -191,7 +193,7 @@ func decide(ctx context.Context, s *snapshot, q Request, minVersion uint64) (Dec
 		return Decision{}, ErrVersion
 	}
 	d := s.evaluate(q)
-	if err := ctx.Err(); err != nil {
+	if err := ctxcheck.Err(ctx); err != nil {
 		return Decision{}, err
 	}
 	return d, nil

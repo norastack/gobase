@@ -61,9 +61,9 @@ func TestNoPartialChange(t *testing.T) {
 	} {
 		t.Run(fmt.Sprint(i), func(t *testing.T) {
 			t.Parallel()
-			dst := record{Name: "original", Count: 7}
+			dst := record{Name: "original", Count: 7, private: "untouched"}
 			changed, err := structx.Copy(&dst, tc.src, tc.fields...)
-			if changed || !errors.Is(err, tc.err) || dst.Name != "original" || dst.Count != 7 {
+			if changed || !errors.Is(err, tc.err) || dst.Name != "original" || dst.Count != 7 || dst.private != "untouched" {
 				t.Fatal(dst, changed, err)
 			}
 		})

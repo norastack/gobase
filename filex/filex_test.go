@@ -110,7 +110,11 @@ func TestStoredZIP(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer f.Close()
+			defer func() {
+				if err := f.Close(); err != nil {
+					t.Error(err)
+				}
+			}()
 			w := zip.NewWriter(f)
 			if _, err = w.Create("folder/"); err != nil {
 				t.Fatal(err)
@@ -134,5 +138,41 @@ func TestStoredZIP(t *testing.T) {
 	}
 	if _, err := filex.ZIPStored(filepath.Join(t.TempDir(), "missing")); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatal(err)
+	}
+}
+
+func TestParentPaths(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "file"), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	parent := string(filepath.Separator) + ".."
+	for _, name := range []string{"missing", "file"} {
+		path := filepath.Join(root, name) + parent
+		if got, err := filex.OutputDir(path); err == nil {
+			t.Fatal(path, got)
+		}
+		if got, err := filex.MatchEntries(path, ".*"); err == nil {
+			t.Fatal(path, got)
+		}
+	}
+	target := filepath.Join(root, "target", "sub")
+	if err := os.MkdirAll(target, 0700); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(root, "link")
+	if err := os.Symlink(target, link); err != nil {
+		t.Skip(err)
+	}
+	path := link + parent
+	entries, err := os.ReadDir(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := filex.MatchEntries(path, ".*"); err == nil {
+		t.Fatalf("accepted ambiguous path %q, listed %v, direct read %v", path, got, entries)
+	}
+	if got, err := filex.OutputDir(link); err != nil || got != link {
+		t.Fatal(got, err)
 	}
 }

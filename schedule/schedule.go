@@ -85,6 +85,11 @@ func New(cfg Config) (*Scheduler, error) {
 
 var jobName = regexp.MustCompile(`^[a-zA-Z0-9_.-]{1,96}$`)
 
+// cron accepts empty list items and ignores the rest of ranges beginning
+// with a wildcard. Check syntax before delegating names and bounds to cron.
+var fieldItem = regexp.MustCompile(`^([0-9]+|[a-zA-Z]{3})(-([0-9]+|[a-zA-Z]{3}))?(/[0-9]+)?$`)
+var wildcard = regexp.MustCompile(`^[*?](/[0-9]+)?$`)
+
 func (s *Scheduler) parse(spec string) (cron.Schedule, error) {
 	if duration, ok := strings.CutPrefix(spec, "@every "); ok {
 		d, err := time.ParseDuration(duration)
@@ -92,6 +97,16 @@ func (s *Scheduler) parse(spec string) (cron.Schedule, error) {
 			return nil, ErrConfig
 		}
 		return cron.Every(d), nil
+	}
+	for _, field := range strings.Fields(spec) {
+		if wildcard.MatchString(field) {
+			continue
+		}
+		for item := range strings.SplitSeq(field, ",") {
+			if !fieldItem.MatchString(item) {
+				return nil, ErrConfig
+			}
+		}
 	}
 	fields := cron.Minute | cron.Hour | cron.Dom | cron.Month | cron.Dow
 	if s.cfg.Seconds {
@@ -128,7 +143,7 @@ func (s *Scheduler) install(job Job, replace bool) error {
 	if old == nil && replace {
 		return ErrMissing
 	}
-	item.id = s.cron.Schedule(plan, cron.FuncJob(func() { s.trigger(job.Name, item) }))
+	item.id = s.cron.Schedule(plan, cron.FuncJob(func() { _ = s.trigger(job.Name, item) }))
 	s.jobs[job.Name] = item
 	if old != nil {
 		s.cron.Remove(old.id)

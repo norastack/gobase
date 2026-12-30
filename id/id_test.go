@@ -71,12 +71,16 @@ func TestSequence(t *testing.T) {
 		t.Fatal(err)
 	}
 	ms++
-	g.Close()
+	if err := g.Close(); err != nil {
+		t.Fatal(err)
+	}
 	other, err := reserve(1, state, now)
 	if err != nil {
 		t.Fatal(err)
 	}
-	g.Close()
+	if err := g.Close(); err != nil {
+		t.Fatal(err)
+	}
 	if m, err := other.Next(t.Context()); err != nil || m <= n {
 		t.Fatal(m, err)
 	}
@@ -96,7 +100,11 @@ func TestNodeLease(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer g.Close()
+	defer func() {
+		if err := g.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 	if _, err := NewNumeric(123); err != ErrNodeInUse {
 		t.Fatal(err)
 	}
@@ -124,7 +132,9 @@ func TestNodeLease(t *testing.T) {
 		})
 	}
 	wg.Wait()
-	g.Close()
+	if err := g.Close(); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := g.Next(t.Context()); err != ErrClosed {
 		t.Fatal(err)
 	}

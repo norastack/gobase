@@ -7,6 +7,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"go.opentelemetry.io/otel"
@@ -221,5 +222,105 @@ func TestStopBudgets(t *testing.T) {
 	}
 	if err := <-start; !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
+	}
+}
+
+type slowExporter struct {
+	exporter
+	release     chan struct{}
+	shutdownErr error
+}
+
+func (e *slowExporter) ExportSpans(ctx context.Context, _ []sdk.ReadOnlySpan) error {
+	e.sent.Add(1)
+	<-ctx.Done()
+	return ctx.Err()
+}
+func (e *slowExporter) Shutdown(ctx context.Context) error {
+	e.stops.Add(1)
+	e.shutdownErr = ctx.Err()
+	if e.release != nil {
+		<-e.release
+	}
+	return nil
+}
+
+func TestDrainBudget(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := new(slowExporter)
+		c := config(e)
+		c.BatchSize = 1
+		c.ShutdownTimeout = 100 * time.Millisecond
+		tr, err := telemetry.New(c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := tr.Start(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		p, err := tr.Provider()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for range 3 {
+			_, span := p.Tracer("test").Start(t.Context(), "run")
+			span.End()
+		}
+		synctest.Wait()
+		start := time.Now()
+		if err := tr.Stop(t.Context()); err != context.DeadlineExceeded || time.Since(start) > c.ShutdownTimeout {
+			t.Fatal(err, time.Since(start))
+		}
+		if err := tr.Stop(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if e.sent.Load() != 1 || e.stops.Load() != 1 || e.shutdownErr != nil || tr.ExportFailures() != 1 {
+			t.Fatal(e.sent.Load(), e.stops.Load(), e.shutdownErr, tr.ExportFailures())
+		}
+	})
+}
+
+func TestStopWaitsForRealCleanup(t *testing.T) {
+	for _, partial := range []bool{false, true} {
+		synctest.Test(t, func(t *testing.T) {
+			e := &slowExporter{release: make(chan struct{})}
+			c := config(e)
+			c.ShutdownTimeout = time.Nanosecond
+			if partial {
+				c.Exporter = func(context.Context) (sdk.SpanExporter, error) { return e, errors.New("partial") }
+			}
+			tr, err := telemetry.New(c)
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = tr.Start(t.Context())
+			if partial {
+				if !errors.Is(err, telemetry.ErrStart) || !errors.Is(err, context.DeadlineExceeded) {
+					t.Fatal(err)
+				}
+			} else {
+				if err != nil {
+					t.Fatal(err)
+				}
+				p, err := tr.Provider()
+				if err != nil {
+					t.Fatal(err)
+				}
+				_, span := p.Tracer("test").Start(t.Context(), "run")
+				span.End()
+				if err := tr.Stop(t.Context()); err != context.DeadlineExceeded {
+					t.Fatal(err)
+				}
+			}
+			ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+			defer cancel()
+			if err := tr.Stop(ctx); err != context.DeadlineExceeded || ctx.Err() == nil {
+				t.Fatal(err, ctx.Err())
+			}
+			close(e.release)
+			if err := tr.Stop(t.Context()); err != nil || e.stops.Load() != 1 {
+				t.Fatal(err, e.stops.Load())
+			}
+		})
 	}
 }

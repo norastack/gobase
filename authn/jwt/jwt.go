@@ -16,12 +16,16 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/norastack/gobase/authn"
+	"github.com/norastack/gobase/internal/ctxcheck"
 )
 
 var (
 	ErrConfig   = errors.New("jwt: invalid configuration")
 	ErrSigning  = errors.New("jwt: signing failed")
 	ErrDisabled = errors.New("jwt: revocation disabled")
+	// ErrRevokedLate means the store confirmed revocation after cancellation
+	// or the deadline. The write succeeded and does not need to be repeated.
+	ErrRevokedLate = errors.New("jwt: revocation confirmed late")
 )
 
 // MaxTokenBytes bounds work before parsing or looking up a revocation.
@@ -86,7 +90,7 @@ func NewSigner(cfg Config, key ed25519.PrivateKey) (*Signer, error) {
 
 // Issue generates a new token ID and signs a credential valid immediately.
 func (s *Signer) Issue(ctx context.Context, subject string) (string, error) {
-	if err := ctx.Err(); err != nil {
+	if err := ctxcheck.Err(ctx); err != nil {
 		return "", err
 	}
 	if len(subject) > MaxTokenBytes || !valid(subject) {
@@ -105,7 +109,7 @@ func (s *Signer) Issue(ctx context.Context, subject string) (string, error) {
 	if err != nil || len(raw) > MaxTokenBytes {
 		return "", ErrSigning
 	}
-	if err := ctx.Err(); err != nil {
+	if err := ctxcheck.Err(ctx); err != nil {
 		return "", err
 	}
 	return raw, nil
@@ -140,7 +144,7 @@ func NewVerifier(cfg Config, key ed25519.PublicKey, rev Revocation) (*Verifier, 
 
 func (v *Verifier) credential(ctx context.Context, raw string) (authn.Principal, error) {
 	var zero authn.Principal
-	if err := ctx.Err(); err != nil {
+	if err := ctxcheck.Err(ctx); err != nil {
 		return zero, err
 	}
 	if raw == "" || len(raw) > MaxTokenBytes || strings.ContainsAny(raw, "\r\n") {
@@ -165,7 +169,7 @@ func (v *Verifier) credential(ctx context.Context, raw string) (authn.Principal,
 		c.ExpiresAt.After(c.IssuedAt.Add(v.cfg.TTL)) {
 		return zero, authn.ErrInvalid
 	}
-	if err := ctx.Err(); err != nil {
+	if err := ctxcheck.Err(ctx); err != nil {
 		return zero, err
 	}
 	return authn.Principal{Subject: c.Subject, Issuer: c.Issuer, Purpose: c.Purpose, TokenID: c.ID, ExpiresAt: c.ExpiresAt.Time}, nil
@@ -181,11 +185,14 @@ func (v *Verifier) Verify(ctx context.Context, raw string) (authn.Principal, err
 	if !v.rev.Disabled {
 		lookup, cancel := context.WithTimeout(ctx, v.rev.Timeout)
 		defer cancel()
-		revoked, err := v.rev.Store.Revoked(lookup, p.Issuer, p.Purpose, p.TokenID)
-		if ctx.Err() != nil {
-			return authn.Principal{}, ctx.Err()
+		if ctxcheck.Err(lookup) != nil {
+			return authn.Principal{}, authn.ErrUnavailable
 		}
-		if err != nil || lookup.Err() != nil {
+		revoked, err := v.rev.Store.Revoked(lookup, p.Issuer, p.Purpose, p.TokenID)
+		if cause := ctxcheck.Err(ctx); cause != nil {
+			return authn.Principal{}, cause
+		}
+		if err != nil || ctxcheck.Err(lookup) != nil {
 			return authn.Principal{}, authn.ErrUnavailable
 		}
 		if revoked {
@@ -194,6 +201,9 @@ func (v *Verifier) Verify(ctx context.Context, raw string) (authn.Principal, err
 	}
 	if !v.cfg.Now().Before(p.ExpiresAt) {
 		return authn.Principal{}, authn.ErrExpired
+	}
+	if err := ctxcheck.Err(ctx); err != nil {
+		return authn.Principal{}, err
 	}
 	return p, nil
 }
@@ -210,11 +220,19 @@ func (v *Verifier) Revoke(ctx context.Context, raw string) error {
 	}
 	write, cancel := context.WithTimeout(ctx, v.rev.Timeout)
 	defer cancel()
-	err = v.rev.Store.Revoke(write, p.Issuer, p.Purpose, p.TokenID, p.ExpiresAt)
-	if ctx.Err() != nil {
-		return ctx.Err()
+	if ctxcheck.Err(write) != nil {
+		return authn.ErrUnavailable
 	}
-	if err != nil || write.Err() != nil {
+	err = v.rev.Store.Revoke(write, p.Issuer, p.Purpose, p.TokenID, p.ExpiresAt)
+	if cause := ctxcheck.Err(write); cause != nil {
+		if err == nil {
+			return errors.Join(ErrRevokedLate, authn.ErrUnavailable, cause)
+		}
+		if parent := ctxcheck.Err(ctx); parent != nil {
+			return parent
+		}
+	}
+	if err != nil {
 		return authn.ErrUnavailable
 	}
 	return nil

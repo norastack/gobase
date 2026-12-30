@@ -13,7 +13,11 @@ func ExampleReplace() {
 	if err != nil {
 		panic(err)
 	}
-	defer os.RemoveAll(dir)
+	defer func() {
+		if err := os.RemoveAll(dir); err != nil {
+			panic(err)
+		}
+	}()
 	path := filepath.Join(dir, "config")
 	if err := atomicfile.Replace(path, []byte("enabled=true"), 0600); err != nil {
 		panic(err)

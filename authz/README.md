@@ -12,7 +12,7 @@
 
 ## 从存储刷新
 
-`NewRefresher(RefreshConfig)` 要求 Load、Interval、Timeout、MaxAge。前两项时间均为正且各自小于 MaxAge，建议为加载耗时和调度延迟预留余量。Load 必须读取可信完整快照、响应上下文取消。同一版本必须保持内容和顺序一致。
+`NewRefresher(RefreshConfig)` 要求 Load、Interval、Timeout、MaxAge。前两项时间均为正且各自小于 MaxAge，建议为加载耗时和调度延迟预留余量。Load 必须读取可信完整快照、响应上下文取消。Timeout 包含加载、编译与版本核对，发布前检查实际期限，即使定时器尚未通知也拒绝迟到的快照。同一版本必须保持内容和顺序一致。
 
 1. Start 同步加载成功后才启动单一刷新任务。传入服务整个运行期的上下文。实例只启动一次，首次失败需重新构建。
 2. Status 提供 Ready、Version、LastSuccess、Failures 和脱敏 LastError。刷新失败保留旧快照，默认停止授权。显式开启 AllowStaleOnError 可在 MaxAge 内继续读取。窗口从最后一次成功加载的开始时刻计时，超期一律拒绝。对即时撤权使用 `DecideAtLeast(ctx, request, committedVersion)`，最低版本从可信事务获取，无法证明时由入口拒绝。

@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -85,5 +87,51 @@ func TestMemory(t *testing.T) {
 	}
 	if _, err := m.Revoked(canceled, "a", "access", "id"); err != context.Canceled {
 		t.Fatal(err)
+	}
+}
+
+func TestMemoryFullCancellation(t *testing.T) {
+	now := time.Now()
+	started, release := make(chan struct{}), make(chan struct{})
+	var reads atomic.Int32
+	m, err := authn.NewMemoryRevocations(1, func() time.Time {
+		if reads.Add(1) == 2 {
+			close(started)
+			<-release
+		}
+		return now
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	until := now.Add(time.Hour)
+	if err := m.Revoke(t.Context(), "iss", "access", "live", until); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	var wg sync.WaitGroup
+	write := func() {
+		if err := m.Revoke(ctx, "iss", "access", "new", until); err != context.Canceled {
+			t.Error(err)
+		}
+	}
+	wg.Go(write)
+	<-started
+	for range 16 {
+		wg.Go(write)
+		wg.Go(func() {
+			if ok, err := m.Revoked(ctx, "iss", "access", "live"); ok || err != context.Canceled {
+				t.Error(ok, err)
+			}
+		})
+	}
+	cancel()
+	close(release)
+	wg.Wait()
+	for id, want := range map[string]bool{"live": true, "new": false} {
+		if ok, err := m.Revoked(t.Context(), "iss", "access", id); err != nil || ok != want {
+			t.Fatal(id, ok, err)
+		}
 	}
 }

@@ -28,6 +28,16 @@ func TestReplace(t *testing.T) {
 		}
 		if info, err := os.Stat("settings"); err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != tc.perm {
 			t.Fatal(info, err)
+		} else if runtime.GOOS == "windows" {
+			if info.Mode().Perm()&0200 != tc.perm&0200 {
+				t.Fatal(info.Mode())
+			}
+			// A read-only destination cannot be overwritten on Windows.
+			if tc.perm&0200 == 0 {
+				if err := os.Chmod("settings", 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
 		}
 	}
 	if entries, err := os.ReadDir("."); err != nil || len(entries) != 1 {
@@ -115,7 +125,9 @@ func TestNoPublishOnFailure(t *testing.T) {
 				f.step = "write"
 				f.closeErr = errors.New("close")
 				if runtime.GOOS == "windows" {
-					tmp.Close()
+					if err := tmp.Close(); err != nil {
+						t.Fatal(err)
+					}
 					t.Skip("cannot unlink open file")
 				}
 				if err := os.Remove(tmp.Name()); err != nil {

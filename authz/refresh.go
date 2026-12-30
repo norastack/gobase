@@ -6,6 +6,8 @@ import (
 	"slices"
 	"sync"
 	"time"
+
+	"github.com/norastack/gobase/internal/ctxcheck"
 )
 
 // RefreshConfig requires a cancellable, authoritative full-snapshot loader.
@@ -72,7 +74,7 @@ func (r *Refresher) Start(ctx context.Context) error {
 			case <-run.Done():
 				return
 			case <-ticker.C:
-				r.refresh(run)
+				_ = r.refresh(run) // Status records refresh failures.
 			}
 		}
 	}()
@@ -80,32 +82,36 @@ func (r *Refresher) Start(ctx context.Context) error {
 }
 
 func (r *Refresher) refresh(ctx context.Context) error {
-	if err := ctx.Err(); err != nil {
+	if err := ctxcheck.Err(ctx); err != nil {
 		return err
 	}
 	started := time.Now()
 	load, cancel := context.WithTimeout(ctx, r.cfg.Timeout)
 	defer cancel()
-	p, err := r.cfg.Load(load)
+	var p Policy
+	err := ctxcheck.Err(load)
+	if err == nil {
+		p, err = r.cfg.Load(load)
+	}
 	var candidate *snapshot
 	if err != nil {
 		err = ErrUnavailable
-	} else {
+	} else if err = ctxcheck.Err(load); err == nil {
 		candidate, err = compile(p)
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if ctx.Err() != nil {
-		return ctx.Err()
-	}
-	if load.Err() != nil {
-		err = load.Err()
+	if err := ctxcheck.Err(ctx); err != nil {
+		return err
 	}
 	if err == nil && r.current != nil {
 		old := r.current.policy
 		if p.Version < old.Version || p.Version == old.Version && (!slices.Equal(p.Bindings, old.Bindings) || !slices.Equal(p.Rules, old.Rules)) {
 			err = ErrVersion
 		}
+	}
+	if cause := ctxcheck.Err(load); cause != nil {
+		err = cause
 	}
 	r.status.LastError = err
 	if err != nil {
@@ -140,7 +146,7 @@ func (r *Refresher) state() (*snapshot, Status) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	status := r.status
-	status.Ready = r.current != nil && r.active.Err() == nil && (r.cfg.AllowStaleOnError || status.LastError == nil) && time.Since(r.loadedAt) < r.cfg.MaxAge
+	status.Ready = r.current != nil && ctxcheck.Err(r.active) == nil && (r.cfg.AllowStaleOnError || status.LastError == nil) && time.Since(r.loadedAt) < r.cfg.MaxAge
 	if !status.Ready {
 		return nil, status
 	}

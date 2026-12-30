@@ -13,6 +13,7 @@ import (
 	driver "github.com/redis/go-redis/v9"
 
 	"github.com/norastack/gobase/authn"
+	"github.com/norastack/gobase/internal/ctxcheck"
 )
 
 // Client is implemented by go-redis Client and ClusterClient. Use direct
@@ -56,7 +57,7 @@ func (s *Store) key(issuer, purpose, id string) string {
 
 // Revoked checks for a live revocation. Backend diagnostics never reach callers.
 func (s *Store) Revoked(ctx context.Context, issuer, purpose, id string) (bool, error) {
-	if err := ctx.Err(); err != nil {
+	if err := ctxcheck.Err(ctx); err != nil {
 		return false, err
 	}
 	if issuer == "" || purpose == "" || id == "" {
@@ -65,8 +66,8 @@ func (s *Store) Revoked(ctx context.Context, issuer, purpose, id string) (bool, 
 	// Only Redis's explicit missing-key reply can grant access. An unexecuted
 	// queued StringCmd instead has a zero string and nil error.
 	cmd := s.client.Get(ctx, s.key(issuer, purpose, id))
-	if ctx.Err() != nil {
-		return false, ctx.Err()
+	if cause := ctxcheck.Err(ctx); cause != nil {
+		return false, cause
 	}
 	if cmd == nil {
 		return false, authn.ErrUnavailable
@@ -94,7 +95,7 @@ return 1
 // Revoke atomically retains the longest deadline. Rounding up to milliseconds
 // prevents premature reactivation of a sub-millisecond expiration.
 func (s *Store) Revoke(ctx context.Context, issuer, purpose, id string, until time.Time) error {
-	if err := ctx.Err(); err != nil {
+	if err := ctxcheck.Err(ctx); err != nil {
 		return err
 	}
 	if issuer == "" || purpose == "" || id == "" || until.IsZero() || until.Year() > 9999 {
@@ -108,11 +109,12 @@ func (s *Store) Revoke(ctx context.Context, issuer, purpose, id string, until ti
 		deadline++
 	}
 	cmd := s.client.Eval(ctx, extend, []string{s.key(issuer, purpose, id)}, deadline)
-	if ctx.Err() != nil {
-		return ctx.Err()
+	// Preserve an acknowledged write even when cancellation races the reply.
+	if cmd != nil && cmd.Err() == nil && cmd.Val() == int64(1) {
+		return nil
 	}
-	if cmd == nil || cmd.Err() != nil || cmd.Val() != int64(1) {
-		return authn.ErrUnavailable
+	if err := ctxcheck.Err(ctx); err != nil {
+		return err
 	}
-	return nil
+	return authn.ErrUnavailable
 }

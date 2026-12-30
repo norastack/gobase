@@ -8,6 +8,8 @@ import (
 	"math"
 	"math/rand/v2"
 	"time"
+
+	"github.com/norastack/gobase/internal/ctxcheck"
 )
 
 // ErrConfig indicates that the retry or polling configuration is invalid.
@@ -68,15 +70,15 @@ func Do(ctx context.Context, p Policy, fn func(context.Context) error) error {
 		return ErrConfig
 	}
 	for attempt := 1; ; attempt++ {
-		if err := ctx.Err(); err != nil {
+		if err := ctxcheck.Err(ctx); err != nil {
 			return err
 		}
 		err := fn(ctx)
 		if err == nil {
 			return nil
 		}
-		if ctx.Err() != nil {
-			return ctx.Err()
+		if err := ctxcheck.Err(ctx); err != nil {
+			return err
 		}
 		if attempt == p.MaxAttempts {
 			return err
@@ -107,26 +109,29 @@ func Poll(ctx context.Context, interval time.Duration, immediate bool, ready fun
 			}
 		}
 		immediate = false
-		if err := ctx.Err(); err != nil {
+		if err := ctxcheck.Err(ctx); err != nil {
 			return err
 		}
 		ok, err := ready(ctx)
-		if err != nil || ok {
+		if err != nil {
 			return err
+		}
+		if ok {
+			return ctxcheck.Err(ctx)
 		}
 	}
 }
 
 func wait(ctx context.Context, delay time.Duration) error {
-	if delay == 0 {
-		return ctx.Err()
+	if err := ctxcheck.Err(ctx); err != nil || delay == 0 {
+		return err
 	}
 	timer := time.NewTimer(delay)
 	defer timer.Stop()
 	select {
 	case <-ctx.Done():
-		return ctx.Err()
+		return ctxcheck.Err(ctx)
 	case <-timer.C:
-		return ctx.Err()
+		return ctxcheck.Err(ctx)
 	}
 }

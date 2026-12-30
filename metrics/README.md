@@ -8,7 +8,7 @@
 
 ## HTTP
 
-`NewHTTP(registry, cfg)` 注册三项指标。通过 `h.Middleware(mux)` 包裹处理器，退出时调用 `h.Close()`。Namespace 可选，作为名称前缀。Routes 最多 256 个可信静态模板，省略方法前缀。默认请求结束时读取 Request.Pattern，框架也可提供并发安全的 Pattern 回调。回调必须能处理未匹配和异常退出，不得抛出 panic。
+`NewHTTP(registry, cfg)` 注册三项指标。通过 `h.Middleware(mux)` 包裹处理器，退出时调用 `h.Close()`。Namespace 可选，作为名称前缀。Routes 最多 256 个可信静态模板，省略方法前缀。默认请求结束时读取 Request.Pattern，按 ServeMux 语法移除由空格或制表符分隔的方法前缀，框架也可提供并发安全的 Pattern 回调。回调必须能处理未匹配和异常退出，不得抛出 panic。
 
 | 指标 | 标签和含义 |
 | --- | --- |

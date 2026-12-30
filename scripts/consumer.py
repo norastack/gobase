@@ -239,7 +239,11 @@ func main() {
         "{{if .GoFiles}}{{.ImportPath}}{{end}}", "./...",
     ], text=True).split()
     covered = {"app", "health", "log", *core, *adapters}
-    missing = {path.removeprefix(module + "/") for path in source_packages} - covered
+    # Go's internal visibility rule prevents external installation even
+    # when a public package uses the helper.
+    public = {path.removeprefix(module + "/") for path in source_packages
+              if "internal" not in path.split("/")}
+    missing = public - covered
     if missing:
         sys.exit(f"add independent installation checks for {sorted(missing)}")
     run("go", "get", *(f"{module}/{path}@{version}" for path in adapters))

@@ -2,8 +2,12 @@ package otlpgrpc_test
 
 import (
 	"context"
+	"encoding/pem"
 	"fmt"
 	"net"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -61,6 +65,20 @@ func TestValidation(t *testing.T) {
 }
 
 func TestLocalExport(t *testing.T) {
+	t.Run("plain", localExport)
+	t.Run("environmentCertificate", func(t *testing.T) {
+		server := httptest.NewTLSServer(nil)
+		defer server.Close()
+		path := filepath.Join(t.TempDir(), "test.pem")
+		if err := os.WriteFile(path, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw}), 0600); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("OTEL_EXPORTER_OTLP_TRACES_CERTIFICATE", path)
+		localExport(t)
+	})
+}
+
+func localExport(t *testing.T) {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -68,8 +86,14 @@ func TestLocalExport(t *testing.T) {
 	server := grpc.NewServer()
 	r := &receiver{}
 	collector.RegisterTraceServiceServer(server, r)
-	go server.Serve(l)
-	defer server.Stop()
+	served := make(chan error, 1)
+	go func() { served <- server.Serve(l) }()
+	defer func() {
+		server.Stop()
+		if err := <-served; err != nil && err != grpc.ErrServerStopped {
+			t.Error(err)
+		}
+	}()
 	factory, err := otlpgrpc.New(otlpgrpc.Config{Endpoint: l.Addr().String(), Timeout: 3 * time.Second, Insecure: true})
 	if err != nil {
 		t.Fatal(err)

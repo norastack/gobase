@@ -10,7 +10,7 @@ if err != nil {
 entries, err := filex.MatchEntries(dir, `\.go$`)
 ```
 
-- IsRegular 和 IsDir 跟随符号链接。缺失返回 false、nil，其他错误向上传递。OutputDir 要求目录存在，返回清理后的绝对路径。用 filepath.Join 拼接，不依赖末尾分隔符。
+- IsRegular 和 IsDir 跟随符号链接。缺失返回 false、nil，其他错误向上传递。OutputDir 按原始路径检查目录，清理后的绝对路径须指向同一目录。Windows 会在查询前清理路径，因此直接拒绝 `..` 路径段。检查无法防止并发替换目录。用 filepath.Join 拼接，不依赖末尾分隔符。
 - MatchEntries 用正则匹配直接子项的名称，按名称顺序返回完整绝对路径。包含匹配的目录和链接，不递归。读取失败直接返回错误，不列出上一级。
 - JoinLocal 接收可信根目录与斜杠分隔的相对路径。拒绝空段、点段、反斜杠、冒号和 NUL。只做词法检查，不能约束符号链接指向。需要在不可信目录中读写时使用 os.OpenRoot。
 - ShardPath 从 ASCII 字母、数字、下划线或连字符组成的标识前缀生成分片目录，先验证尺寸再切片。`ShardPath("abc123xyz", 2, 3)` 在 Unix 上得到 abc/123。

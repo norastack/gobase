@@ -105,8 +105,18 @@ func words(s string) []string {
 				continue
 			}
 			// Split fooBar, v2API and HTTPServer before their final word.
-			prev := r[i-1]
-			if unicode.IsLower(prev) || unicode.IsDigit(prev) || unicode.IsUpper(prev) && i+1 < len(r) && unicode.IsLower(r[i+1]) {
+			// Combining marks stay attached to the preceding base rune.
+			prev, next := i-1, i+1
+			for prev >= 0 && unicode.IsMark(r[prev]) {
+				prev--
+			}
+			for next < len(r) && unicode.IsMark(r[next]) {
+				next++
+			}
+			if prev < 0 {
+				continue
+			}
+			if unicode.IsLower(r[prev]) || unicode.IsDigit(r[prev]) || unicode.IsUpper(r[prev]) && next < len(r) && unicode.IsLower(r[next]) {
 				result = append(result, strings.ToLower(string(r[start:i])))
 				start = i
 			}

@@ -15,6 +15,7 @@ import (
 	driver "go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc"
 	sdk "go.opentelemetry.io/otel/sdk/trace"
 	"google.golang.org/grpc/credentials"
+	"google.golang.org/grpc/credentials/insecure"
 
 	"github.com/norastack/gobase/telemetry"
 )
@@ -61,7 +62,9 @@ func New(cfg Config) (telemetry.Factory, error) {
 		}
 		opts := []driver.Option{driver.WithEndpoint(cfg.Endpoint), driver.WithTimeout(cfg.Timeout), driver.WithHeaders(nil)}
 		if cfg.Insecure {
-			opts = append(opts, driver.WithInsecure())
+			// The driver prioritizes credentials loaded from the environment
+			// over WithInsecure. Explicit credentials override both.
+			opts = append(opts, driver.WithTLSCredentials(insecure.NewCredentials()))
 		} else {
 			opts = append(opts, driver.WithTLSCredentials(credentials.NewTLS(&tls.Config{MinVersion: tls.VersionTLS12})))
 		}

@@ -238,3 +238,48 @@ func TestStartStop(t *testing.T) {
 		}
 	})
 }
+
+func BenchmarkDecide(b *testing.B) {
+	engine, err := authz.New(policy(1))
+	if err != nil {
+		b.Fatal(err)
+	}
+	for _, name := range []string{"guide", "private", "locked"} {
+		b.Run(name, func(b *testing.B) {
+			q := request
+			q.Name = name
+			ctx := b.Context()
+			b.ReportAllocs()
+			for b.Loop() {
+				if d, err := engine.Decide(ctx, q); err != nil || d.Allowed != (name == "guide") {
+					b.Fatal(d, err)
+				}
+			}
+		})
+	}
+}
+
+type delayedTimer struct {
+	context.Context
+	at time.Time
+}
+
+func (c delayedTimer) Deadline() (time.Time, bool) { return c.at, true }
+
+func TestRefreshBeforeTimerNotification(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		cfg := settings()
+		cfg.Load = func(ctx context.Context) (authz.Policy, error) {
+			time.Sleep(time.Millisecond)
+			return policy(1), ctx.Err()
+		}
+		r, err := authz.NewRefresher(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx := delayedTimer{t.Context(), time.Now().Add(time.Millisecond)}
+		if err := r.Start(ctx); err != context.DeadlineExceeded || r.Status().Ready || r.Status().Version != 0 {
+			t.Fatal(err, r.Status())
+		}
+	})
+}

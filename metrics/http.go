@@ -97,8 +97,8 @@ func methodLabel(method string) string {
 
 func (h *HTTP) routeLabel(r *http.Request) string {
 	pattern := h.pattern(r)
-	if _, suffix, ok := strings.Cut(pattern, " "); ok {
-		pattern = strings.TrimSpace(suffix)
+	if i := strings.IndexAny(pattern, " \t"); i >= 0 {
+		pattern = strings.TrimLeft(pattern[i:], " \t")
 	}
 	if _, ok := h.routes[pattern]; ok {
 		return pattern

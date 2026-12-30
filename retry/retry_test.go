@@ -130,3 +130,34 @@ func TestCancelPoll(t *testing.T) {
 		}
 	})
 }
+
+type delayedTimer struct {
+	context.Context
+	at time.Time
+}
+
+func (c delayedTimer) Deadline() (time.Time, bool) { return c.at, true }
+
+func TestDeadlineBeforeTimerNotification(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		for _, success := range []bool{false, true} {
+			ctx := delayedTimer{t.Context(), time.Now().Add(time.Millisecond)}
+			calls := 0
+			p := retry.Policy{MaxAttempts: 2, Next: func(int, error) (time.Duration, bool) { return 0, true }}
+			err := retry.Do(ctx, p, func(context.Context) error {
+				calls++
+				time.Sleep(time.Millisecond)
+				if success {
+					return nil
+				}
+				return errors.New("failed")
+			})
+			if calls != 1 || success && err != nil || !success && err != context.DeadlineExceeded {
+				t.Fatal(calls, err)
+			}
+			if err := retry.Poll(ctx, time.Second, true, func(context.Context) (bool, error) { t.Fatal("poll after deadline"); return true, nil }); err != context.DeadlineExceeded {
+				t.Fatal(err)
+			}
+		}
+	})
+}

@@ -17,7 +17,11 @@ import (
 
 func ExampleNew() {
 	client := driver.NewClient(&driver.Options{Addr: "localhost:6379", ContextTimeoutEnabled: true})
-	defer client.Close()
+	defer func() {
+		if err := client.Close(); err != nil {
+			panic(err)
+		}
+	}()
 	store, err := New(client, "example")
 	fmt.Println(store != nil, err)
 	// Output: true <nil>
@@ -80,7 +84,11 @@ func TestRedis(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 	client := driver.NewClient(&driver.Options{Addr: addr, ContextTimeoutEnabled: true})
-	defer client.Close()
+	defer func() {
+		if err := client.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 	s, err := New(client, "test_"+uuid.NewString())
 	if err != nil {
 		t.Fatal(err)
@@ -119,7 +127,11 @@ type hiddenQueue struct{ Client }
 
 func TestQueued(t *testing.T) {
 	client := driver.NewClient(&driver.Options{Addr: "127.0.0.1:0"})
-	defer client.Close()
+	defer func() {
+		if err := client.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 	for _, pipe := range []driver.Pipeliner{client.Pipeline(), client.TxPipeline()} {
 		if _, err := New(pipe, "test"); err == nil || pipe.Len() != 0 {
 			t.Fatal("accepted pipeline")
@@ -138,5 +150,26 @@ func TestQueued(t *testing.T) {
 			t.Fatal("expected both commands to remain queued")
 		}
 		pipe.Discard()
+	}
+}
+
+type acknowledged struct {
+	failing
+	cancel context.CancelFunc
+}
+
+func (a acknowledged) Eval(context.Context, string, []string, ...any) *driver.Cmd {
+	a.cancel()
+	return driver.NewCmdResult(int64(1), nil)
+}
+func TestAcknowledgedBeforeCancel(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	s, err := New(acknowledged{cancel: cancel}, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Revoke(ctx, "iss", "access", "id", time.Now().Add(time.Hour)); err != nil || ctx.Err() != context.Canceled {
+		t.Fatal(err, ctx.Err())
 	}
 }

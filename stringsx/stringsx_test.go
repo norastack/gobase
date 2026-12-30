@@ -47,6 +47,8 @@ func TestNames(t *testing.T) {
 	for _, tc := range []struct{ in, snake, pascal, camel string }{
 		{"HTTPServer2ID", "http_server2_id", "HttpServer2Id", "httpServer2Id"},
 		{"_déjà__vu-Été", "déjà_vu_été", "DéjàVuÉté", "déjàVuÉté"},
+		{"cafe\u0301Order", "cafe\u0301_order", "Cafe\u0301Order", "cafe\u0301Order"},
+		{"HTT\u0301PE\u0301ditor", "htt\u0301p_e\u0301ditor", "Htt\u0301pE\u0301ditor", "htt\u0301pE\u0301ditor"},
 		{"文件_名称", "文件_名称", "文件名称", "文件名称"},
 		{"---", "", "", ""},
 	} {

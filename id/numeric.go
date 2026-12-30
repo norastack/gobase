@@ -14,10 +14,11 @@ var (
 	ErrCapacity  = errors.New("id: sequence exhausted for this millisecond")
 )
 
+const epochMillis int64 = 1735689600000 // 2025-01-01 UTC
+
 const (
-	epochMillis int64 = 1735689600000 // 2025-01-01 UTC
-	maxNode           = 1023
-	maxSequence       = 4095
+	maxNode     = 1023
+	maxSequence = 4095
 )
 
 type nodeState struct {

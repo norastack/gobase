@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 )
 
@@ -45,6 +46,21 @@ func OutputDir(path string) (string, error) {
 	if path == "" {
 		return "", fs.ErrInvalid
 	}
+	// Windows resolves parent segments lexically even for os.Stat.
+	if runtime.GOOS == "windows" {
+		for part := range strings.SplitSeq(filepath.ToSlash(path[len(filepath.VolumeName(path)):]), "/") {
+			if part == ".." {
+				return "", &fs.PathError{Op: "output", Path: path, Err: fs.ErrInvalid}
+			}
+		}
+	}
+	original, err := os.Stat(path)
+	if err != nil {
+		return "", err
+	}
+	if !original.IsDir() {
+		return "", &fs.PathError{Op: "output", Path: path, Err: ErrNotDir}
+	}
 	abs, err := filepath.Abs(path)
 	if err != nil {
 		return "", err
@@ -53,8 +69,9 @@ func OutputDir(path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if !info.IsDir() {
-		return "", &fs.PathError{Op: "output", Path: abs, Err: ErrNotDir}
+	// Cleaning "symlink/.." can silently select another directory.
+	if !os.SameFile(original, info) {
+		return "", &fs.PathError{Op: "output", Path: path, Err: fs.ErrInvalid}
 	}
 	return abs, nil
 }

@@ -15,6 +15,8 @@ import (
 	"go.opentelemetry.io/otel/sdk/resource"
 	sdk "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/trace"
+
+	"github.com/norastack/gobase/internal/ctxcheck"
 )
 
 var (
@@ -49,6 +51,9 @@ type Tracing struct {
 	provider          trace.TracerProvider
 	done              chan struct{}
 	stopErr           error
+	cleanup           context.Context
+	release           context.CancelFunc
+	batches           *counted
 }
 
 var serviceName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$`)
@@ -90,7 +95,7 @@ func (t *Tracing) Start(ctx context.Context) error {
 		t.mu.Unlock()
 		return ErrState
 	}
-	if err := ctx.Err(); err != nil {
+	if err := ctxcheck.Err(ctx); err != nil {
 		t.mu.Unlock()
 		return err
 	}
@@ -107,28 +112,23 @@ func (t *Tracing) Start(ctx context.Context) error {
 	c := t.cfg
 	exporter, err := c.Exporter(run)
 	t.mu.Lock()
-	if err != nil || missing(exporter) || run.Err() != nil || t.stopping {
-		t.stopping = true
+	if startErr := ctxcheck.Err(run); err != nil || missing(exporter) || startErr != nil || t.stopping {
+		if !t.stopping {
+			t.beginShutdown()
+		}
 		t.mu.Unlock()
-		startErr := ErrStart
-		if run.Err() != nil {
-			startErr = run.Err()
+		if startErr == nil {
+			startErr = ErrStart
 		}
-		if !missing(exporter) {
-			cleanup, release := context.WithTimeout(context.Background(), c.ShutdownTimeout)
-			defer release()
-			closed := make(chan error, 1)
-			go func() { closed <- clean(exporter.Shutdown(cleanup), ErrShutdown) }()
-			select {
-			case t.stopErr = <-closed:
-			case <-cleanup.Done():
-				t.stopErr = cleanup.Err()
-			}
+		if missing(exporter) {
+			t.finish(nil)
+		} else {
+			go func() { t.finish(exporter.Shutdown(t.cleanup)) }()
 		}
-		close(t.done)
-		return errors.Join(startErr, t.stopErr)
+		return errors.Join(startErr, t.wait(ctx, t.cleanup.Done()))
 	}
-	processor := sdk.WithBatcher(&counted{SpanExporter: exporter, failures: &t.failures},
+	t.batches = &counted{SpanExporter: exporter, failures: &t.failures}
+	processor := sdk.WithBatcher(t.batches,
 		sdk.WithMaxQueueSize(c.QueueSize), sdk.WithMaxExportBatchSize(c.BatchSize),
 		sdk.WithBatchTimeout(c.BatchTimeout), sdk.WithExportTimeout(c.ExportTimeout))
 	t.provider = sdk.NewTracerProvider(sdk.WithResource(resource.NewSchemaless(attribute.String("service.name", c.Service))),
@@ -151,8 +151,9 @@ func (t *Tracing) Provider() (trace.TracerProvider, error) {
 // not count unsampled spans or queue drops inside the SDK.
 func (t *Tracing) ExportFailures() uint64 { return t.failures.Load() }
 
-// Stop initiates one shutdown with its own finite budget. ctx bounds this
-// caller's wait. Later calls observe the same result, including any timeout.
+// Stop initiates shutdown once. The initiating call waits up to ShutdownTimeout.
+// Later calls wait for actual completion. Each caller may shorten its own wait
+// with ctx. A timeout cannot guarantee delivery of pending spans.
 func (t *Tracing) Stop(ctx context.Context) error {
 	t.mu.Lock()
 	if !t.started {
@@ -160,29 +161,60 @@ func (t *Tracing) Stop(ctx context.Context) error {
 		t.mu.Unlock()
 		return nil
 	}
+	var timeout <-chan struct{}
 	if !t.stopping {
-		t.stopping = true
-		switch {
-		case t.borrowed != nil:
+		if t.borrowed != nil {
+			t.stopping = true
 			close(t.done)
-		case t.provider == nil:
-			t.cancel()
-		default:
-			provider := t.provider.(*sdk.TracerProvider)
-			go func() {
-				cleanup, cancel := context.WithTimeout(context.Background(), t.cfg.ShutdownTimeout)
-				defer cancel()
-				t.stopErr = clean(provider.Shutdown(cleanup), ErrShutdown)
-				close(t.done)
-			}()
+		} else {
+			t.beginShutdown()
+			timeout = t.cleanup.Done()
+			if t.provider == nil {
+				t.cancel()
+			} else {
+				provider := t.provider.(*sdk.TracerProvider)
+				// An expired context lets the SDK skip the processor altogether.
+				// Always join its worker. The exporter enforces the shared budget.
+				go func() { t.finish(provider.Shutdown(context.Background())) }()
+			}
 		}
 	}
 	t.mu.Unlock()
+	err := t.wait(ctx, timeout)
+	if timeout != nil && err == nil && t.batches != nil && t.batches.truncated.Load() {
+		return context.DeadlineExceeded
+	}
+	return err
+}
+
+// beginShutdown runs under mu, including when Stop races a slow factory.
+func (t *Tracing) beginShutdown() {
+	t.stopping = true
+	t.cleanup, t.release = context.WithTimeout(context.Background(), t.cfg.ShutdownTimeout)
+	if t.batches != nil {
+		t.batches.drain(t.cleanup, t.cfg.ShutdownTimeout)
+	}
+}
+
+func (t *Tracing) finish(err error) {
+	t.stopErr = clean(err, ErrShutdown)
+	close(t.done)
+	t.release()
+}
+
+func (t *Tracing) wait(ctx context.Context, timeout <-chan struct{}) error {
 	select {
 	case <-t.done:
 		return t.stopErr
 	case <-ctx.Done():
 		return ctx.Err()
+	case <-timeout:
+		select {
+		case <-t.done:
+			return t.stopErr
+		default:
+			return context.DeadlineExceeded
+		}
 	}
 }
 
@@ -199,18 +231,72 @@ func clean(err, category error) error {
 	return category
 }
 
+// The SDK serializes batches but uses a separate background context for
+// draining. Link the current export and all subsequent batches to one cutoff.
 type counted struct {
 	sdk.SpanExporter
-	failures *atomic.Uint64
+	failures  *atomic.Uint64
+	truncated atomic.Bool
+	mu        sync.Mutex
+	active    context.CancelFunc
+	cleanup   context.Context
+	cutoff    context.Context
+	cancel    context.CancelFunc
+}
+
+func (e *counted) drain(cleanup context.Context, budget time.Duration) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.cleanup = cleanup
+	deadline, _ := cleanup.Deadline()
+	// Reserve the last tenth for exporter shutdown.
+	e.cutoff, e.cancel = context.WithDeadline(cleanup, deadline.Add(-budget/10))
+	if e.active != nil {
+		context.AfterFunc(e.cutoff, e.active)
+	}
 }
 
 func (e *counted) ExportSpans(ctx context.Context, spans []sdk.ReadOnlySpan) error {
+	e.mu.Lock()
+	var cancel context.CancelFunc
+	if e.cutoff != nil {
+		if ctxcheck.Err(e.cutoff) != nil {
+			e.truncated.Store(true)
+			e.mu.Unlock()
+			return nil // Discard remaining queued batches after the drain cutoff.
+		}
+		deadline, _ := e.cutoff.Deadline()
+		ctx, cancel = context.WithDeadline(ctx, deadline)
+	} else {
+		ctx, cancel = context.WithCancel(ctx)
+	}
+	e.active = cancel
+	e.mu.Unlock()
+	defer func() {
+		cancel()
+		e.mu.Lock()
+		if e.cutoff != nil && ctxcheck.Err(e.cutoff) != nil {
+			e.truncated.Store(true)
+		}
+		e.active = nil
+		e.mu.Unlock()
+	}()
+	if err := ctxcheck.Err(ctx); err != nil {
+		return err
+	}
 	err := e.SpanExporter.ExportSpans(ctx, spans)
 	if err != nil {
 		e.failures.Add(1)
 	}
 	return clean(err, ErrExport)
 }
+
 func (e *counted) Shutdown(ctx context.Context) error {
+	e.mu.Lock()
+	if e.cleanup != nil {
+		ctx = e.cleanup
+		e.cancel()
+	}
+	e.mu.Unlock()
 	return clean(e.SpanExporter.Shutdown(ctx), ErrShutdown)
 }
