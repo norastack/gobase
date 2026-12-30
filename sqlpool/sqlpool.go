@@ -7,7 +7,6 @@ import (
 	"database/sql"
 	"database/sql/driver"
 	"errors"
-	"fmt"
 	"reflect"
 	"time"
 )
@@ -66,11 +65,16 @@ func Open(ctx context.Context, connector driver.Connector, cfg Config) (*sql.DB,
 	defer cancel()
 	err := db.PingContext(probe)
 	// A slow driver may return success after the deadline.
-	if expired := probe.Err(); expired != nil && !errors.Is(err, expired) {
+	expired := probe.Err()
+	if deadline, ok := probe.Deadline(); expired == nil && ok && !time.Now().Before(deadline) {
+		// The socket deadline may fire before the context timer runs.
+		expired = context.DeadlineExceeded
+	}
+	if expired != nil && !errors.Is(err, expired) {
 		err = errors.Join(err, expired)
 	}
 	if err != nil {
-		return nil, errors.Join(fmt.Errorf("sqlpool: startup probe: %w", err), db.Close())
+		return nil, &probeError{errors.Join(err, db.Close())}
 	}
 	return db, nil
 }
@@ -84,3 +88,9 @@ func isNil(v any) bool {
 	}
 	return false
 }
+
+// Keep driver diagnostics available to errors.Is/As without printing secrets.
+type probeError struct{ cause error }
+
+func (*probeError) Error() string   { return "sqlpool: startup probe failed" }
+func (e *probeError) Unwrap() error { return e.cause }
