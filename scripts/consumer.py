@@ -9,7 +9,7 @@ import tempfile
 from release import CANDIDATE, git
 
 module = "github.com/norastack/gobase"
-version = sys.argv[1] if len(sys.argv) == 2 else "v0.1.0-rc.1"
+version = sys.argv[1] if len(sys.argv) == 2 else "v0.1.0"
 if not CANDIDATE.fullmatch(version):
     sys.exit("expected a release version")
 if git("status", "--porcelain"):

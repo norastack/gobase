@@ -1,5 +1,9 @@
 # 变更记录
 
+## [v0.1.0](https://github.com/norastack/gobase/releases/tag/v0.1.0) · 2026-12-30
+
+首个正式发布的 Go 模块版本，包含下列候选版的日志功能和框架适配器。相较 v0.1.0-rc.1，Go 源码、依赖和日志字段契约保持不变。安装命令已更新为 `go get github.com/norastack/gobase/log@v0.1.0`。0.x 阶段公共 API 仍可能调整。
+
 ## v0.1.0-rc.1 · 2026-12-30
 
 ### 新增
