@@ -213,3 +213,58 @@ func ExampleOpen() {
 	fmt.Println(errors.Is(err, context.Canceled))
 	// Output: true
 }
+
+type blockedLease struct {
+	clientv3.Lease
+	entered, release chan struct{}
+}
+
+func (l *blockedLease) Revoke(ctx context.Context, _ clientv3.LeaseID) (*clientv3.LeaseRevokeResponse, error) {
+	close(l.entered)
+	select {
+	case <-l.release:
+		return &clientv3.LeaseRevokeResponse{}, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+func TestDeregisterWaiterDeadline(t *testing.T) {
+	l := &blockedLease{entered: make(chan struct{}), release: make(chan struct{})}
+	r, err := NewRegistrar(&clientv3.Client{Lease: l}, "/test", 3*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := &registry.ServiceInstance{ID: "own", Name: "test"}
+	r.used, r.id, r.name, r.stop = true, i.ID, i.Name, func() { close(r.done) }
+	close(r.completed)
+	first := make(chan error, 1)
+	go func() { first <- r.Deregister(t.Context(), i) }()
+	select {
+	case <-l.entered:
+	case <-time.After(time.Second):
+		close(l.release)
+		t.Fatal("revoke did not begin")
+	}
+	short, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+	defer cancel()
+	second := make(chan error, 1)
+	go func() { second <- r.Deregister(short, i) }()
+	select {
+	case err := <-second:
+		if !errors.Is(err, context.DeadlineExceeded) {
+			close(l.release)
+			t.Fatal(err)
+		}
+	case <-time.After(time.Second):
+		close(l.release)
+		t.Fatal("waiter blocked until network completed")
+	}
+	close(l.release)
+	if err = <-first; err != nil {
+		t.Fatal(err)
+	}
+	if err = r.Deregister(t.Context(), i); err != nil {
+		t.Fatal("waiter overwrote shared result")
+	}
+}

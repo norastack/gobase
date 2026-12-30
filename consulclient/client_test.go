@@ -240,3 +240,53 @@ func ExampleOpen() {
 	fmt.Println(errors.Is(err, context.Canceled))
 	// Output: true
 }
+
+func TestDeregisterWaiterDeadline(t *testing.T) {
+	entered, release := make(chan struct{}), make(chan struct{})
+	client := fixture(t, func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/v1/status/leader":
+			fmt.Fprint(w, `"127.0.0.1:8300"`)
+		case strings.HasPrefix(r.URL.Path, "/v1/agent/service/deregister/"):
+			close(entered)
+			<-release
+		}
+	})
+	r, err := NewRegistrar(client.Client, 3*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := &registry.ServiceInstance{ID: "own", Name: "test", Endpoints: []string{"http://127.0.0.1:1"}}
+	if err = r.Register(t.Context(), i); err != nil {
+		t.Fatal(err)
+	}
+	first := make(chan error, 1)
+	go func() { first <- r.Deregister(t.Context(), i) }()
+	select {
+	case <-entered:
+	case <-time.After(time.Second):
+		close(release)
+		t.Fatal("deregister did not begin")
+	}
+	short, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+	defer cancel()
+	second := make(chan error, 1)
+	go func() { second <- r.Deregister(short, i) }()
+	select {
+	case err := <-second:
+		if !errors.Is(err, context.DeadlineExceeded) {
+			close(release)
+			t.Fatal(err)
+		}
+	case <-time.After(time.Second):
+		close(release)
+		t.Fatal("waiter blocked until network completed")
+	}
+	close(release)
+	if err = <-first; err != nil {
+		t.Fatal(err)
+	}
+	if err = r.Deregister(t.Context(), i); err != nil {
+		t.Fatal("waiter overwrote shared result")
+	}
+}

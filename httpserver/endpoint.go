@@ -148,39 +148,44 @@ func (e *Endpoint) Err() error {
 	return e.serveErr
 }
 
-// Stop stops accepting, then drains requests and force-closes connections if
-// Shutdown fails. The first call determines the stored result. Concurrent
-// callers can abandon their wait via their own ctx. Hijacked connections
-// remain the handler's responsibility.
+// Stopped closes when the server's shutdown and Serve calls both finish.
+// Hijacked connections and handlers ignoring cancellation may still be live.
+func (e *Endpoint) Stopped() <-chan struct{} { return e.stopped }
+
+// Stop initiates one shared shutdown. The first context governs graceful
+// drain. Every caller, including the first, can leave when its budget expires.
+// A blocked server hook may delay completion beyond that budget.
 func (e *Endpoint) Stop(ctx context.Context) error {
 	e.mu.Lock()
-	if e.stopping {
-		e.mu.Unlock()
-		select {
-		case <-e.stopped:
-			return e.stopErr
-		default:
+	if !e.stopping {
+		e.stopping = true
+		if !e.started {
+			e.started = true
+			close(e.bound)
+			close(e.done)
+			close(e.stopped)
+		} else {
+			if e.cancelStart != nil {
+				e.cancelStart()
+			}
+			go e.shutdown(ctx)
 		}
-		select {
-		case <-e.stopped:
-			return e.stopErr
-		case <-ctx.Done():
-			return ctx.Err()
-		}
-	}
-	e.stopping = true
-	if !e.started {
-		e.started = true
-		close(e.bound)
-		close(e.done)
-		close(e.stopped)
-		e.mu.Unlock()
-		return nil
-	}
-	if e.cancelStart != nil {
-		e.cancelStart()
 	}
 	e.mu.Unlock()
+	select {
+	case <-e.stopped:
+		return e.stopErr
+	default:
+	}
+	select {
+	case <-e.stopped:
+		return e.stopErr
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func (e *Endpoint) shutdown(ctx context.Context) {
 	<-e.bound
 	var shutdown, forced error
 	if e.Addr() != "" {
@@ -191,6 +196,9 @@ func (e *Endpoint) Stop(ctx context.Context) error {
 	}
 	<-e.done
 	e.stopErr = errors.Join(e.Err(), shutdown, forced)
+	// Shutdown can return nil after waiting on an uncooperative BaseContext.
+	if err := ctx.Err(); err != nil && !errors.Is(e.stopErr, err) {
+		e.stopErr = errors.Join(e.stopErr, err)
+	}
 	close(e.stopped)
-	return e.stopErr
 }

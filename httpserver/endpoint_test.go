@@ -233,3 +233,43 @@ func ExampleEndpoint() {
 	// true
 	// <nil>
 }
+
+func TestStopWhileBaseContextBlocked(t *testing.T) {
+	entered, release := make(chan struct{}), make(chan struct{})
+	s := config()
+	s.BaseContext = func(net.Listener) context.Context {
+		close(entered)
+		<-release
+		return context.Background()
+	}
+	e := endpoint(t, s)
+	if err := e.Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	await(t, entered)
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+	defer cancel()
+	result := make(chan error, 1)
+	go func() { result <- e.Stop(ctx) }()
+	select {
+	case err := <-result:
+		if !errors.Is(err, context.DeadlineExceeded) {
+			close(release)
+			t.Fatal(err)
+		}
+	case <-time.After(time.Second):
+		close(release)
+		t.Fatal("Stop waited for blocked BaseContext")
+	}
+	select {
+	case <-e.Stopped():
+		t.Fatal("reported stopped while BaseContext still blocked")
+	default:
+	}
+	close(release)
+	await(t, e.Stopped())
+	if err := e.Stop(t.Context()); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatal("first deadline lost", err)
+	}
+	rebind(t, e.Addr())
+}

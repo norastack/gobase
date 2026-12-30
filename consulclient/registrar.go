@@ -89,6 +89,9 @@ func (r *Registrar) Register(ctx context.Context, i *registry.ServiceInstance) e
 	if err != nil || len(data) > 512 {
 		return ErrConfig
 	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	r.mu.Lock()
 	if r.used {
 		r.mu.Unlock()
