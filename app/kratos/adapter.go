@@ -16,6 +16,7 @@ import (
 
 	"github.com/go-kratos/kratos/v2/registry"
 	"github.com/go-kratos/kratos/v2/transport"
+	"github.com/norastack/gobase/internal/ctxcheck"
 )
 
 var (
@@ -41,6 +42,7 @@ type Adapter struct {
 	cfg                           Config
 	mu                            sync.Mutex
 	started, stopping, registered bool
+	pending                       <-chan error
 	cancelStart, cancelRun        context.CancelFunc
 	drain                         sync.Once
 	ready, done, stopped          chan struct{}
@@ -103,7 +105,7 @@ func (a *Adapter) Start(ctx context.Context) error {
 		return ErrStarted
 	}
 	a.started = true
-	if err := ctx.Err(); err != nil {
+	if err := ctxcheck.Err(ctx); err != nil {
 		a.stopping = true
 		close(a.ready)
 		close(a.done)
@@ -111,12 +113,14 @@ func (a *Adapter) Start(ctx context.Context) error {
 		a.mu.Unlock()
 		return err
 	}
-	start, cancel := context.WithTimeout(ctx, a.cfg.Timeout)
-	defer cancel()
+	budget, releaseBudget := context.WithTimeout(ctx, a.cfg.Timeout)
+	defer releaseBudget()
+	start, cancel := context.WithCancelCause(budget)
+	defer cancel(nil)
 	run, stop := context.WithCancel(context.WithoutCancel(ctx))
-	a.cancelStart, a.cancelRun = cancel, stop
+	a.cancelStart, a.cancelRun = func() { cancel(nil) }, stop
 	a.mu.Unlock()
-	err := start.Err()
+	err := ctxcheck.Err(start)
 	if err == nil {
 		a.launched = true
 		for _, s := range a.cfg.Servers {
@@ -127,7 +131,7 @@ func (a *Adapter) Start(ctx context.Context) error {
 				if !a.stopping {
 					a.runErr = errors.Join(a.runErr, ErrExited, err)
 					a.exitOnce.Do(func() { close(a.done) })
-					cancel()
+					cancel(ErrExited)
 				} else if err != nil && !errors.Is(err, context.Canceled) {
 					a.runErr = errors.Join(a.runErr, err)
 				}
@@ -135,14 +139,34 @@ func (a *Adapter) Start(ctx context.Context) error {
 		}
 		err = a.cfg.Ready(start)
 	}
-	if err == nil && start.Err() == nil && a.cfg.Registrar != nil {
+	if err == nil && ctxcheck.Err(start) == nil && a.cfg.Registrar != nil {
 		instance := clone(a.cfg.Instance)
-		err = a.cfg.Registrar.Register(start, &instance)
-		a.registered = err == nil
+		// Never hold transport shutdown hostage to an uncooperative
+		// registrar. Exactly one of Start and shutdown consumes the result.
+		result := make(chan error, 1)
+		go func() {
+			if err := ctxcheck.Err(start); err != nil {
+				result <- err
+				return
+			}
+			result <- a.cfg.Registrar.Register(start, &instance)
+		}()
+		select {
+		case err = <-result:
+			a.registered = err == nil
+		case <-start.Done():
+			a.pending = result
+		}
 	}
 	a.mu.Lock()
 	if err == nil {
-		err = start.Err()
+		err = ctxcheck.Err(start)
+	}
+	// A failed listener can interrupt Ready or Register. Preserve the
+	// failure without reporting our own interruption as an OS signal.
+	interrupted := a.runErr != nil && context.Cause(start) == ErrExited && errors.Is(err, context.Canceled)
+	if interrupted {
+		err = a.runErr
 	}
 	close(a.ready)
 	a.mu.Unlock()
@@ -151,7 +175,13 @@ func (a *Adapter) Start(ctx context.Context) error {
 	}
 	rollback, release := context.WithTimeout(context.WithoutCancel(ctx), a.cfg.Timeout)
 	defer release()
-	return errors.Join(err, a.Stop(rollback))
+	stopErr := a.Stop(rollback)
+	// A completed Stop already includes runErr. A timed-out Stop may
+	// only contain its deadline, so retain the startup cause in that case.
+	if interrupted && errors.Is(stopErr, err) {
+		return stopErr
+	}
+	return errors.Join(err, stopErr)
 }
 
 // Done reports an unexpected transport exit or the end of normal shutdown.
@@ -204,6 +234,8 @@ func (a *Adapter) Stop(ctx context.Context) error {
 func (a *Adapter) Stopped() <-chan struct{} { return a.stopped }
 
 func (a *Adapter) shutdown(ctx context.Context) {
+	release := context.AfterFunc(ctx, a.cancelRun)
+	defer release()
 	<-a.ready
 	if !a.launched {
 		a.cancelRun()
@@ -214,7 +246,18 @@ func (a *Adapter) shutdown(ctx context.Context) {
 	a.Drain()
 	var deregister error
 	var stops sync.WaitGroup
-	if a.registered {
+	if a.pending != nil {
+		a.cancelRun()
+		stops.Go(func() {
+			if err := <-a.pending; err == nil {
+				// A late success is ours to undo even after Stop expired.
+				cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), a.cfg.Timeout)
+				defer cancel()
+				instance := clone(a.cfg.Instance)
+				deregister = a.cfg.Registrar.Deregister(cleanup, &instance)
+			}
+		})
+	} else if a.registered {
 		instance := clone(a.cfg.Instance)
 		returned := make(chan struct{})
 		stops.Go(func() {
@@ -230,10 +273,7 @@ func (a *Adapter) shutdown(ctx context.Context) {
 	for i, s := range a.cfg.Servers {
 		stops.Go(func() { errs[i] = s.Stop(ctx) })
 	}
-	// Ensure a canceled deadline also unblocks transports waiting on run.
-	release := context.AfterFunc(ctx, a.cancelRun)
 	stops.Wait()
-	release()
 	a.cancelRun()
 	a.runners.Wait()
 	a.stopErr = errors.Join(deregister, errors.Join(errs...), a.Err(), ctx.Err())

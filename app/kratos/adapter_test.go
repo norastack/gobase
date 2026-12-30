@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/go-kratos/kratos/v2/registry"
@@ -216,4 +218,179 @@ func ExampleAdapter() {
 	}
 	fmt.Println(a.Stop(ctx))
 	// Output: <nil>
+}
+
+type slowRegistration struct {
+	entered, release chan struct{}
+	failure          error
+	removed          []string
+}
+
+func (r *slowRegistration) Register(_ context.Context, i *registry.ServiceInstance) error {
+	i.ID = "foreign"
+	close(r.entered)
+	<-r.release
+	return r.failure
+}
+
+func (r *slowRegistration) Deregister(ctx context.Context, i *registry.ServiceInstance) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	r.removed = append(r.removed, i.ID)
+	return nil
+}
+
+type waitForCancel struct {
+	*server
+	canceled chan struct{}
+}
+
+func (s waitForCancel) Start(ctx context.Context) error {
+	close(s.started)
+	<-ctx.Done()
+	close(s.canceled)
+	return ctx.Err()
+}
+
+func TestRegistrationPastShutdown(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		for _, failure := range []error{nil, errors.New("registration rejected")} {
+			s := waitForCancel{newServer(), make(chan struct{})}
+			r := &slowRegistration{entered: make(chan struct{}), release: make(chan struct{}), failure: failure}
+			cfg := config(s.server, nil)
+			cfg.Servers = []transport.Server{s}
+			cfg.Timeout = 50 * time.Millisecond
+			cfg.Registrar = r
+			drained := make(chan struct{})
+			cfg.Drain = func() { close(drained) }
+			a, err := kratos.New(cfg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			started := make(chan error, 1)
+			go func() { started <- a.Start(t.Context()) }()
+			ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+			defer cancel()
+			for _, ch := range []chan struct{}{r.entered, drained, s.stop, s.canceled} {
+				select {
+				case <-ch:
+				case <-ctx.Done():
+					t.Fatal("startup rollback blocked by Register")
+				}
+			}
+			select {
+			case err := <-started:
+				if !errors.Is(err, context.DeadlineExceeded) {
+					t.Fatal(err)
+				}
+			case <-ctx.Done():
+				t.Fatal("Start ignored its budget")
+			}
+			select {
+			case <-a.Stopped():
+				t.Fatal("registration still running")
+			default:
+			}
+			close(r.release)
+			if err := a.Stop(ctx); !errors.Is(err, context.DeadlineExceeded) || ctx.Err() != nil {
+				t.Fatal(err)
+			}
+			if failure == nil && (len(r.removed) != 1 || r.removed[0] != "unique") || failure != nil && len(r.removed) != 0 {
+				t.Fatal("wrong instance removed", r.removed)
+			}
+		}
+	})
+}
+
+type cleanupFailure struct {
+	*server
+	failure error
+}
+
+func (s cleanupFailure) Stop(ctx context.Context) error {
+	return errors.Join(s.server.Stop(ctx), s.failure)
+}
+
+func TestStartupExitCode(t *testing.T) {
+	for _, external := range []bool{false, true} {
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		s := newServer()
+		cfg := config(s, new(registrar))
+		cleanup := errors.New("stop failure")
+		cfg.Servers = []transport.Server{cleanupFailure{s, cleanup}}
+		root := errors.New("listen failure")
+		want := 1
+		if external {
+			root, want = context.Canceled, 130
+		}
+		cfg.Ready = func(start context.Context) error {
+			if external {
+				cancel()
+			} else {
+				s.exit <- root
+			}
+			<-start.Done()
+			return fmt.Errorf("readiness: %w", start.Err())
+		}
+		a, err := kratos.New(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := a.Start(ctx); !errors.Is(err, root) || !errors.Is(err, cleanup) || strings.Count(err.Error(), root.Error()) != 1 || app.ExitCode(err) != want {
+			t.Fatalf("startup %v, exit %d, want %d", err, app.ExitCode(err), want)
+		}
+	}
+}
+
+// A parent with a deadline but a delayed cancellation notification.
+type delayedTimer struct {
+	context.Context
+	deadline time.Time
+}
+
+func (d delayedTimer) Deadline() (time.Time, bool) { return d.deadline, true }
+
+type delayedSuccess struct{ *registrar }
+
+func (r delayedSuccess) Register(ctx context.Context, i *registry.ServiceInstance) error {
+	time.Sleep(time.Second)
+	return r.registrar.Register(ctx, i)
+}
+
+func TestStartupDeadlineBeforeTimer(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		for _, stage := range []string{"ready", "before registration", "after registration"} {
+			s, r := newServer(), new(registrar)
+			cfg := config(s, r)
+			cfg.Timeout = 2 * time.Second
+			if stage == "after registration" {
+				cfg.Registrar = delayedSuccess{r}
+			} else {
+				cfg.Ready = func(ctx context.Context) error {
+					time.Sleep(time.Second)
+					return ctx.Err()
+				}
+				if stage == "ready" {
+					cfg.Registrar = nil
+				}
+			}
+			a, err := kratos.New(cfg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			parent := delayedTimer{t.Context(), time.Now().Add(time.Second)}
+			if err := a.Start(parent); !errors.Is(err, context.DeadlineExceeded) {
+				t.Fatal(stage, err)
+			}
+			var want int32
+			if stage == "after registration" {
+				want = 1
+			}
+			if r.reg.Load() != want || r.dereg.Load() != want || s.stops.Load() != 1 {
+				t.Fatal(stage, "wrong rollback")
+			}
+		}
+	})
 }

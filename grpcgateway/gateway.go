@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -59,6 +60,32 @@ type Gateway struct {
 // New registers all handlers before publication. NewClient is lazy. Call
 // Check separately with a bounded context if startup depends on the upstream.
 func New(ctx context.Context, c Config, registrations ...Register) (*Gateway, error) {
+	return NewWithMetadata(ctx, c, Metadata{}, registrations...)
+}
+
+// Metadata lists approved textual upstream response metadata keys. Lists
+// are independent and empty by default. Runtime HTTP prefixes are retained.
+type Metadata struct {
+	Headers, Trailers []string
+}
+
+var metadataKey = regexp.MustCompile(`^[a-zA-Z0-9_.-]+$`)
+
+func matcher(keys []string, prefix string) (runtime.HeaderMatcherFunc, error) {
+	allowed := make(map[string]bool, len(keys))
+	for _, key := range keys {
+		if !metadataKey.MatchString(key) || strings.HasSuffix(strings.ToLower(key), "-bin") {
+			return nil, ErrConfig
+		}
+		allowed[strings.ToLower(key)] = true
+	}
+	return func(key string) (string, bool) {
+		return prefix + key, allowed[strings.ToLower(key)]
+	}, nil
+}
+
+// NewWithMetadata works like New and snapshots response metadata allowlists.
+func NewWithMetadata(ctx context.Context, c Config, metadata Metadata, registrations ...Register) (*Gateway, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -69,6 +96,14 @@ func New(ctx context.Context, c Config, registrations ...Register) (*Gateway, er
 		if register == nil {
 			return nil, ErrConfig
 		}
+	}
+	headers, err := matcher(metadata.Headers, runtime.MetadataHeaderPrefix)
+	if err != nil {
+		return nil, err
+	}
+	trailers, err := matcher(metadata.Trailers, runtime.MetadataTrailerPrefix)
+	if err != nil {
+		return nil, err
 	}
 	g := &Gateway{conn: c.Conn, owned: c.Conn == nil}
 	if c.Conn != nil {
@@ -99,14 +134,21 @@ func New(ctx context.Context, c Config, registrations ...Register) (*Gateway, er
 		g.conn = conn
 	}
 	g.mux = runtime.NewServeMux(
+		runtime.WithOutgoingHeaderMatcher(headers),
+		runtime.WithOutgoingTrailerMatcher(trailers),
 		runtime.WithMarshalerOption(runtime.MIMEWildcard, &runtime.JSONPb{MarshalOptions: protojson.MarshalOptions{UseEnumNumbers: c.UseEnumNumbers, EmitUnpopulated: true}}),
 		runtime.WithErrorHandler(func(_ context.Context, _ *runtime.ServeMux, _ runtime.Marshaler, w http.ResponseWriter, _ *http.Request, err error) {
 			_ = c.HTTPErrors.Write(w, c.GRPCErrors.Decode(err))
 		}),
-		runtime.WithStreamErrorHandler(func(_ context.Context, err error) *status.Status {
-			return status.Convert(c.GRPCErrors.Encode(c.GRPCErrors.Decode(err)))
+		runtime.WithStreamErrorHandler(func(ctx context.Context, err error) *status.Status {
+			decoded := c.GRPCErrors.Decode(err)
+			if code, ok := ctx.Value(streamCodeKey{}).(*int); ok {
+				*code = c.HTTPErrors.Map(decoded).Status
+			}
+			return status.Convert(c.GRPCErrors.Encode(decoded))
 		}),
 		runtime.WithRoutingErrorHandler(func(_ context.Context, _ *runtime.ServeMux, _ runtime.Marshaler, w http.ResponseWriter, _ *http.Request, code int) {
+			w.Header().Set("Cache-Control", "no-store")
 			http.Error(w, http.StatusText(code), code)
 		}),
 	)
@@ -121,12 +163,51 @@ func New(ctx context.Context, c Config, registrations ...Register) (*Gateway, er
 	return g, nil
 }
 
+// grpc-gateway chooses its own HTTP code after invoking the stream error
+// handler, and only calls WriteHeader for an error before the first frame.
+// Carry the HTTP mapper's code through that call without buffering frames.
+type streamCodeKey struct{}
+
+type streamWriter struct {
+	http.ResponseWriter
+	code      int
+	committed bool
+}
+
+func (w *streamWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+func (w *streamWriter) WriteHeader(code int) {
+	w.committed = true
+	if w.code != 0 {
+		code = w.code
+		w.Header().Set("Cache-Control", "no-store")
+	}
+	w.ResponseWriter.WriteHeader(code)
+}
+
+// The stream may end in an error after successful frames, or reach EOF
+// without writing any frames. Apply the cache policy before either commit.
+func (w *streamWriter) streamCache() {
+	if !w.committed && w.Header().Get("Transfer-Encoding") == "chunked" {
+		w.Header().Set("Cache-Control", "no-store")
+	}
+}
+
+func (w *streamWriter) Write(data []byte) (int, error) {
+	w.streamCache()
+	w.committed = true
+	return w.ResponseWriter.Write(data)
+}
+
 func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if g.closed.Load() {
-		http.Error(w, http.StatusText(503), 503)
+		w.Header().Set("Cache-Control", "no-store")
+		http.Error(w, http.StatusText(http.StatusServiceUnavailable), http.StatusServiceUnavailable)
 		return
 	}
-	g.mux.ServeHTTP(w, r)
+	out := &streamWriter{ResponseWriter: w}
+	g.mux.ServeHTTP(out, r.WithContext(context.WithValue(r.Context(), streamCodeKey{}, &out.code)))
+	out.streamCache()
 }
 
 // Check calls the standard gRPC health service for the requested name.
