@@ -9,7 +9,7 @@ import tempfile
 from release import CANDIDATE, git
 
 module = "github.com/norastack/gobase"
-version = sys.argv[1] if len(sys.argv) == 2 else "v0.1.0"
+version = sys.argv[1] if len(sys.argv) == 2 else "v0.0.0"
 if not CANDIDATE.fullmatch(version):
     sys.exit("expected a release version")
 if git("status", "--porcelain"):
@@ -53,3 +53,39 @@ func main(){
     if event["token"]!="[REDACTED]" or event["schema_version"]!=1:
         sys.exit("unexpected log contract")
     print("Local module installation passed", version, git("rev-parse","HEAD"))
+
+    # Build the CLI in a second module so a dependency on the log package
+    # cannot be hidden by the imports of the first program.
+    root = root / "cli"
+    root.mkdir()
+    run("go", "mod", "init", "example.org/cli")
+    (root / "main.go").write_text('''package main
+import (
+    "fmt"
+    "github.com/norastack/gobase/app"
+    "github.com/spf13/cobra"
+    "github.com/spf13/pflag"
+)
+func main() {
+    var port int
+    cmd, err := app.New(app.Config{
+        Use: "probe", NoConfig: true,
+        Options: app.FlagsFunc(func(fs *pflag.FlagSet) {
+            fs.IntVar(&port, "port", 80, "port")
+        }),
+        RunE: func(*cobra.Command, []string) error { fmt.Println(port); return nil },
+    })
+    if err != nil { panic(err) }
+    if err := cmd.Execute(); err != nil { panic(err) }
+}
+''')
+    run("go", "get", f"{module}/app@{version}")
+    run("go", "build", "-mod=readonly", "-o", "cli", ".")
+    env["PROBE_PORT"] = "9000"
+    if run("./cli").strip() != "9000" or run("./cli", "--port=0").strip() != "0":
+        sys.exit("unexpected CLI configuration precedence")
+    modules = run("go", "version", "-m", "cli")
+    deps = {p[1]: p[2] for line in modules.splitlines() if (p := line.split()) and p[0] == "dep"}
+    if deps.get(module) != version or any(name.startswith(("go.uber.org/zap", "k8s.io/", "gorm.io/")) for name in deps):
+        sys.exit("unexpected CLI dependency or module version")
+    print("CLI module installation passed", version, git("rev-parse", "HEAD"))

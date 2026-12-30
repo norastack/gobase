@@ -1,0 +1,5 @@
+worker:
+  interval: 5s
+log:
+  level: info
+  format: json

@@ -5,7 +5,8 @@
 | 模块 | `github.com/norastack/gobase`，根目录统一打标签。所有子包使用同一版本 |
 | Go | go.mod 语言基线 1.26.0，持续测试 1.26.x 与 1.27.x 的最新补丁。生产环境使用有安全修复的最新补丁 |
 | 已验证环境 | Linux amd64，Go 1.26.12、1.27.5。CGO 开启时执行真实内存 SQLite 测试，关闭时覆盖纯 Go 路径 |
-| 直接使用核心 | 编译依赖限定为标准库、gobase/log、zap 和 multierr。zap.Field、zapcore.Entry 与 Core 是公开 API 的一部分 |
+| 仅使用 log | 编译依赖限定为标准库、gobase/log、zap 和 multierr。zap.Field、zapcore.Entry 与 Core 是公开 API 的一部分 |
+| 仅使用 app（未发布） | Cobra 1.10.2、pflag 1.0.10、Viper 1.21.0。命令通过 Options 注册配置键，原生 Cobra 控制位置参数和执行。见 [app 使用约定](../app/README.md) |
 | 适配器 | 版本以 go.mod 为准。GORM 1.31.0、Kratos 2.9.2、klog 2.140.0、logr 1.4.4、pflag 1.0.10、OTel 1.47.0 和 otelzap 0.21.0 |
 | 线格式 | [schema_version 1](../log/schema.md)。字段类型、单位、保留键、过滤和默认目标也必须评审 |
 | 维护范围 | 0.x 期间支持主线与最新开发版，变更在 CHANGELOG 明示。v1 前确认维护周期及迁移窗口 |
