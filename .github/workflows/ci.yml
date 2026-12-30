@@ -2,9 +2,11 @@ name: Go library
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, 'test/goutils-design']
     tags: ['v*']
   workflow_dispatch:
+  schedule:
+    - cron: '17 4 * * 1'
 
 permissions:
   contents: read
@@ -14,10 +16,29 @@ env:
   GOTOOLCHAIN: local
 
 jobs:
+  portability:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.x'
+          check-latest: true
+      - name: Check native filesystem behavior
+        run: go test -mod=readonly -count=1 -v ./filex ./atomicfile
+
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
+      fail-fast: false
       matrix:
         go: ['1.26.x', '1.27.x']
     steps:
@@ -40,13 +61,8 @@ jobs:
           go build -mod=readonly -o "$RUNNER_TEMP/reload-demo" ./app/testdata/reload
           go test -mod=readonly -race -count=1 -cover ./...
           CGO_ENABLED=0 go test -mod=readonly -count=1 ./...
-      - name: Fuzz policy and configuration
-        run: |
-          go test -run '^$' -fuzz '^FuzzJSONInput$' -fuzztime=10s ./app
-          go test -run '^$' -fuzz '^FuzzWindow$' -fuzztime=10s ./pagination
-          go test -run '^$' -fuzz '^FuzzReverse$' -fuzztime=10s ./stringsx
-          go test -run '^$' -fuzz '^FuzzConfig$' -fuzztime=10s ./log
-          go test -run '^$' -fuzz '^FuzzNamespace$' -fuzztime=10s ./log
+      - name: Fuzz parsers and request boundaries
+        run: scripts/quality.sh fuzz
       - name: Verify independent consumer
         run: python3 -B scripts/consumer.py v0.0.0
 
@@ -63,29 +79,59 @@ jobs:
           go-version: '1.27.x'
           check-latest: true
       - name: API compatibility
-        if: github.event_name == 'pull_request'
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
+          set -o pipefail
+          base="${PR_BASE:-$(git describe --abbrev=0 --tags --match 'v[0-9]*' HEAD^)}"
           go install golang.org/x/exp/cmd/apidiff@v0.0.0-20260410095643-746e56fc9e2f
-          scripts/check-api.sh "$BASE"
+          echo "base=$base head=$(git rev-parse HEAD)" > "$RUNNER_TEMP/api.txt"
+          scripts/check-api.sh "$base" | tee -a "$RUNNER_TEMP/api.txt"
       - name: Release rules and vulnerability checks
         run: |
           python3 -B -m unittest discover -s scripts
           python3 -B scripts/release.py
           go install golang.org/x/vuln/cmd/govulncheck@v1.8.0
-          govulncheck ./...
+          govulncheck -show verbose ./... | tee "$RUNNER_TEMP/vuln.txt"
+        shell: bash
       - name: Benchmark hot paths
-        run: |
-          set -o pipefail
-          go test -run '^$' -bench . -benchmem -count 3 -benchtime=300ms ./log | tee "$RUNNER_TEMP/bench.txt"
+        run: scripts/quality.sh bench | tee "$RUNNER_TEMP/bench.txt"
+        shell: bash
+      - name: Save compatibility and benchmark evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compatibility-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/api.txt
+            ${{ runner.temp }}/vuln.txt
+            ${{ runner.temp }}/bench.txt
+
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.x'
+          check-latest: true
+      - name: Lint production and test code
+        run: scripts/quality.sh lint
+      - name: Verify public package policy and branch controls
+        run: python3 -B scripts/policy.py
+      - name: Generate SBOM, license inventory and source checksums
+        run: scripts/quality.sh evidence "$RUNNER_TEMP/evidence"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: log-benchmark
-          path: ${{ runner.temp }}/bench.txt
+          name: supply-chain-${{ github.sha }}
+          path: ${{ runner.temp }}/evidence/
+          if-no-files-found: error
 
   integration:
-    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -98,3 +144,6 @@ jobs:
           check-latest: true
       - name: Verify isolated backend integrations
         run: python3 -B scripts/integration.py
+      - name: Exercise a disposable MongoDB replica-set failover
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: python3 -B scripts/failover.py
