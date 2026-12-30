@@ -18,7 +18,7 @@ import (
 // Client is implemented by go-redis Client and ClusterClient. Use direct
 // commands against the authoritative node, never a queued pipeline or replica.
 type Client interface {
-	Exists(context.Context, ...string) *driver.IntCmd
+	Get(context.Context, string) *driver.StringCmd
 	Eval(context.Context, string, []string, ...any) *driver.Cmd
 }
 
@@ -35,6 +35,9 @@ var namespace = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,64}$`)
 func New(client Client, prefix string) (*Store, error) {
 	if client == nil || !namespace.MatchString(prefix) {
 		return nil, errors.New("authn/redis: invalid client or namespace")
+	}
+	if _, queued := client.(driver.Pipeliner); queued {
+		return nil, errors.New("authn/redis: queued clients cannot verify revocation")
 	}
 	value := reflect.ValueOf(client)
 	switch value.Kind() {
@@ -59,14 +62,23 @@ func (s *Store) Revoked(ctx context.Context, issuer, purpose, id string) (bool, 
 	if issuer == "" || purpose == "" || id == "" {
 		return false, authn.ErrInvalid
 	}
-	count, err := s.client.Exists(ctx, s.key(issuer, purpose, id)).Result()
+	// Only Redis's explicit missing-key reply can grant access. An unexecuted
+	// queued StringCmd instead has a zero string and nil error.
+	cmd := s.client.Get(ctx, s.key(issuer, purpose, id))
 	if ctx.Err() != nil {
 		return false, ctx.Err()
 	}
-	if err != nil {
+	if cmd == nil {
 		return false, authn.ErrUnavailable
 	}
-	return count != 0, nil
+	value, err := cmd.Result()
+	if err == driver.Nil {
+		return false, nil
+	}
+	if err != nil || value == "" {
+		return false, authn.ErrUnavailable
+	}
+	return true, nil
 }
 
 // The value is the same absolute Unix millisecond deadline as the TTL. A
@@ -95,11 +107,11 @@ func (s *Store) Revoke(ctx context.Context, issuer, purpose, id string, until ti
 	if until.Nanosecond()%1e6 != 0 {
 		deadline++
 	}
-	result, err := s.client.Eval(ctx, extend, []string{s.key(issuer, purpose, id)}, deadline).Int64()
+	cmd := s.client.Eval(ctx, extend, []string{s.key(issuer, purpose, id)}, deadline)
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	if err != nil || result != 1 {
+	if cmd == nil || cmd.Err() != nil || cmd.Val() != int64(1) {
 		return authn.ErrUnavailable
 	}
 	return nil

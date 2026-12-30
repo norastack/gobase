@@ -11,6 +11,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
+	dto "github.com/prometheus/client_model/go"
 )
 
 var (
@@ -28,7 +29,16 @@ func Handler(g prometheus.Gatherer) http.Handler {
 	if missing(g) {
 		return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusServiceUnavailable) })
 	}
-	return promhttp.HandlerFor(g, promhttp.HandlerOpts{})
+	// Scrape errors may include labels or internal dependency diagnostics.
+	// Strip both partial results and errors before promhttp formats a response.
+	safe := prometheus.GathererFunc(func() ([]*dto.MetricFamily, error) {
+		families, err := g.Gather()
+		if err != nil {
+			return nil, errors.New("metrics unavailable")
+		}
+		return families, nil
+	})
+	return promhttp.HandlerFor(safe, promhttp.HandlerOpts{})
 }
 
 func missing(v any) bool {

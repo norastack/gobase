@@ -2,6 +2,7 @@ package metrics_test
 
 import (
 	"bufio"
+	"compress/gzip"
 	"errors"
 	"fmt"
 	"io"
@@ -15,6 +16,7 @@ import (
 	"testing"
 
 	"github.com/prometheus/client_golang/prometheus"
+	dto "github.com/prometheus/client_model/go"
 
 	"github.com/norastack/gobase/metrics"
 )
@@ -219,6 +221,57 @@ func TestStreaming(t *testing.T) {
 	for _, status := range []string{"200", "hijacked", "202", "101", "other", "panic"} {
 		if !strings.Contains(got, `status="`+status+`"} 1`) {
 			t.Fatal(got)
+		}
+	}
+}
+
+func TestScrapeErrorsAndNegotiation(t *testing.T) {
+	reg := metrics.NewRegistry()
+	stop, err := metrics.Register(reg, gauge("sample"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	failed := metrics.Handler(prometheus.GathererFunc(func() ([]*dto.MetricFamily, error) {
+		partial, _ := reg.Gather()
+		return partial, errors.New("private-diagnostic")
+	}))
+	w := httptest.NewRecorder()
+	failed.ServeHTTP(w, httptest.NewRequest("GET", "/metrics", nil))
+	body := w.Body.String()
+	if w.Code != 500 || strings.Contains(body, "private-diagnostic") || strings.Contains(body, "sample") || !strings.Contains(body, "metrics unavailable") {
+		t.Fatal(w.Code, body)
+	}
+	server := httptest.NewServer(metrics.Handler(reg))
+	defer server.Close()
+	for _, method := range []string{"HEAD", "GET"} {
+		req, err := http.NewRequest(method, server.URL, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Accept-Encoding", "gzip")
+		resp, err := server.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != 200 || resp.Header.Get("Content-Encoding") != "gzip" {
+			t.Fatal(resp.StatusCode, resp.Header)
+		}
+		if method == "HEAD" {
+			if b, err := io.ReadAll(resp.Body); err != nil || len(b) != 0 {
+				t.Fatal(err, string(b))
+			}
+			continue
+		}
+		z, err := gzip.NewReader(resp.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := io.ReadAll(z)
+		z.Close()
+		if err != nil || !strings.Contains(string(b), "sample 0") {
+			t.Fatal(err, string(b))
 		}
 	}
 }

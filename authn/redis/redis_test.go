@@ -25,8 +25,8 @@ func ExampleNew() {
 
 type failing struct{}
 
-func (failing) Exists(context.Context, ...string) *driver.IntCmd {
-	return driver.NewIntResult(0, errors.New("backend detail"))
+func (failing) Get(context.Context, string) *driver.StringCmd {
+	return driver.NewStringResult("", errors.New("backend detail"))
 }
 func (failing) Eval(context.Context, string, []string, ...any) *driver.Cmd {
 	return driver.NewCmdResult(nil, errors.New("backend detail"))
@@ -111,5 +111,32 @@ func TestRedis(t *testing.T) {
 	}
 	if ttl, err := client.PTTL(ctx, key).Result(); err != nil || ttl < time.Minute || ttl > 84*time.Second {
 		t.Fatal("incorrect TTL")
+	}
+}
+
+// hiddenQueue models a wrapper exposing only the narrow store interface.
+type hiddenQueue struct{ Client }
+
+func TestQueued(t *testing.T) {
+	client := driver.NewClient(&driver.Options{Addr: "127.0.0.1:0"})
+	defer client.Close()
+	for _, pipe := range []driver.Pipeliner{client.Pipeline(), client.TxPipeline()} {
+		if _, err := New(pipe, "test"); err == nil || pipe.Len() != 0 {
+			t.Fatal("accepted pipeline")
+		}
+		s, err := New(hiddenQueue{pipe}, "test")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if hit, err := s.Revoked(t.Context(), "a", "b", "c"); hit || err != authn.ErrUnavailable {
+			t.Fatal(hit, err)
+		}
+		if err := s.Revoke(t.Context(), "a", "b", "c", time.Now().Add(time.Minute)); err != authn.ErrUnavailable {
+			t.Fatal(err)
+		}
+		if pipe.Len() != 2 {
+			t.Fatal("expected both commands to remain queued")
+		}
+		pipe.Discard()
 	}
 }
