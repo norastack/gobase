@@ -1,5 +1,7 @@
 # gobase
 
+[English](README.en.md) · [包稳定性](docs/stability.md) · [维护与审查](docs/governance.md) · [评审修复与验收](docs/goutils/remediation.md)
+
 [NoraStack](https://github.com/norastack/norastack) 各 Go 项目按需引入的公共基础库。它集中解决多个服务都会遇到的运行时问题，例如如何判断服务还能不能接单、数据库连接失败时谁来释放资源。
 
 **当前版本 · [v0.2.0](https://github.com/norastack/gobase/releases/tag/v0.2.0)**　Go 模块为 `github.com/norastack/gobase`，最低 Go 版本为 1.26。提供 [app](app/README.md)、[health](health/README.md)、[log](log/README.md)、[version](version) 和可选的[框架适配器](log/adapters.md)。
@@ -12,7 +14,7 @@ go get github.com/norastack/gobase/app@v0.2.0 github.com/norastack/gobase/health
 
 [日志字段](log/schema.md) · [兼容范围](docs/compatibility.md) · [贡献指南](CONTRIBUTING.md) · [版本与发布](docs/release.md) · [变更记录](CHANGELOG.md) · [安全报告](SECURITY.md) · [MIT](LICENSE)
 
-从 [受保护的文档接口](examples/protected/README.md) 开始了解各包如何配合。运行 `go test -race -v ./examples/protected` 可在本机验证启动、授权、撤销、指标与排空。只接入日志时可参考[网关和后台任务示例](log/example_test.go)。
+从 [受保护的文档接口](examples/protected/README.md) 开始了解各包如何配合。运行 `go test -race -v ./examples/protected` 可在本机验证启动、授权、撤销、指标与排空。[服务启停示例](examples/lifecycle/README.md) 覆盖注册失败回滚、迟到成功补偿和策略刷新失败。只接入日志时可参考[网关和后台任务示例](log/example_test.go)。
 
 ## 什么值得放进来
 

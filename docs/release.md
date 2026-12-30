@@ -25,3 +25,19 @@
 ## 回退
 
 消费端先回退到上一可用版本和配置，保留旧的解析查询并回放事件。首版尚无旧标签时回到原有日志器。若有问题的版本已发布，在后续版本说明中标出修复与影响范围，必要时使用 Go 模块的 retract 指令。不得篡改历史标签。
+
+## 可复核的发布材料
+
+对待审的干净提交执行以下命令。证据目录放在仓库外，脚本不会创建标签或提交。依赖模块清单以 go list 为准。CycloneDX 清单聚焦非测试构建，组件数可能与整个模块图不同。
+
+```bash
+export GOWORK=off
+out=$(mktemp -d)
+scripts/quality.sh evidence "$out/evidence"
+(cd "$out/evidence" && sha256sum -c SHA256SUMS)
+cat "$out/evidence/source.json"
+```
+
+核对 source.json 的提交、源码树和工具链，检查 source.tar.gz、modules.txt、bom.cdx.json 和 licenses.csv。许可证由 cyclonedx-gomod v1.12.0 自动识别，多个候选不表示可以任意选用。含 REVIEW、许可不明确或有再分发要求的项由发布人逐一核实原文件并补齐声明。校验值用于检查文件一致性，来源认证另靠签名及可信 CI 记录。
+
+正式发布前保留 compatibility 与 supply-chain 两组工作流产物。使用已授权发布人的签名身份创建带签名的注释标签，记录签署者与来源提交。验证标签签名、标签指向的提交和 source.json 一致后，才执行已授权的单标签推送。把对应清单、校验值、签名核对结果和工作流链接随发布记录归档。不要在 PR、工作流或本地脚本中写入私钥。当前仓库的自动化只生成和检查材料。

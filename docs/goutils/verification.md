@@ -1,4 +1,6 @@
-# 拆包实现验收
+# 初版拆包实现验收
+
+> 本文冻结首次交付时的测试计数与行为。最新结果和运行入口见[评审修复与复核](remediation.md)。
 
 [交付清单](README.md) · [旧接口迁移](migration.md) · [组合示例](../../examples/protected/README.md) · [初次调研实验](evidence.md)
 

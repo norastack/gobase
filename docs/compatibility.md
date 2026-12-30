@@ -17,6 +17,8 @@
 
 ## 开发分支的包边界
 
+每个包的支持层级和正常弃用期限见[包稳定性约定](stability.md)。迁移前请核对[本次行为变化](goutils/remediation.md)。
+
 - 新功能沿用单一模块。按 import 路径选择，生产依赖与测试依赖分开计算。仅引用 app、log、health 或 version 的程序无需编译新增驱动和服务框架。MVS 仍在整个模块图上选择版本，服务端应核对自己的依赖解析结果。
 - 业务错误和协议错误分别演进。errorsx 不依赖日志、HTTP 或 gRPC。HTTP 与 gRPC 入口根据显式许可表公开原因，旧 ErrorX 与新 Error 需显式转换。具体迁移见[调用对照](goutils/migration.md)。
 - sqlpool 只使用标准库。MySQL、PostgreSQL、Redis 分别通过独立路径使用。store 的校验与接口不引入 GORM，store/gorm 使用调用方持有的连接。仓储和 GORM 日志适配器不自动打开数据库、启动迁移或设置全局日志器。

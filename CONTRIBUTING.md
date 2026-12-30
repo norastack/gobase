@@ -1,10 +1,12 @@
 # 参与 gobase
 
-维护人 [@LiangNing7](https://github.com/LiangNing7) 负责公共接口、依赖升级和发布。请说明真实使用场景、期望行为、失败反例和回退办法。敏感问题走[私密报告流程](SECURITY.md)。
+[English quick start](README.en.md) · [行为准则](CODE_OF_CONDUCT.md) · [维护职责](docs/governance.md) · [稳定性](docs/stability.md)
 
-## 提交前检查
+请说明真实使用场景、预期行为、失败反例和回退办法。敏感问题走[私密报告流程](SECURITY.md)。所有公开样例和测试使用合成数据。
 
-使用受支持的 Go 最新补丁版，关闭外部工作区。完整测试需要 CGO 和 C 编译器。版本工具使用 Python 3.10 以上。
+## 开发环境
+
+Go 语言基线为 1.26.0，CI 测试 1.26.x 和 1.27.x 的最新补丁。完整测试需要 C 编译器、Python 3.10 以上。质量脚本使用 Bash 和固定版本的工具，首次运行需要下载依赖。在仓库根目录执行。
 
 ```bash
 export GOWORK=off
@@ -12,19 +14,29 @@ go mod tidy -diff
 go mod verify
 go vet ./...
 go test -mod=readonly -race -count=1 -cover ./...
-CGO_ENABLED=0 go test -mod=readonly ./...
-go test -run '^$' -fuzz '^FuzzJSONInput$' -fuzztime=10s ./app
-go test -run '^$' -fuzz '^FuzzWindow$' -fuzztime=10s ./pagination
-go test -run '^$' -fuzz '^FuzzReverse$' -fuzztime=10s ./stringsx
-go test -run '^$' -fuzz '^FuzzConfig$' -fuzztime=10s ./log
-go test -run '^$' -fuzz '^FuzzNamespace$' -fuzztime=10s ./log
-go test -run '^$' -bench . -benchmem -count=3 -benchtime=300ms ./log
+CGO_ENABLED=0 go test -mod=readonly -count=1 ./...
 python3 -B -m unittest discover -s scripts
+python3 -B scripts/policy.py
 ```
 
-在干净提交上运行 `python3 -B scripts/consumer.py v0.0.0` 验证独立安装。新增包时把对应依赖边界写进消费者脚本。需要真实后端时，在本机 Docker 环境执行 `python3 -B scripts/integration.py`。该脚本自行创建和回收七个临时实例，详见[验收方法](docs/goutils/verification.md)。
+## 提交前验证
 
-- 用独立分支和小提交，每次变更附失败用例与修复后的结果。提交主题采用 `type(scope): summary`，范围可省略。用 `fix` 表示修复、`feat` 表示新功能、`docs` 表示文档、`test` 表示测试，破坏性变更使用 `!` 或正文中的 `BREAKING CHANGE:`。
-- 公共接口、Go 版本、字段含义或采样规则发生变化时，更新[兼容约定](docs/compatibility.md)、[日志字段](log/schema.md)、示例和 [CHANGELOG](CHANGELOG.md)。升级依赖时对比真实消费程序的 go.mod 和二进制模块清单。
-- CI 用 apidiff 检查公开 API，重放固定样例，运行 SQLite、OTel 内存 Recorder、竞态、模糊测试和独立消费程序。基准产物随 CI 保存。比较同一工具链与机器的中位数和分配次数，不用跨机器的绝对耗时作硬门槛。
-- 新功能请给出至少两个可复用场景或独立的公共价值说明。框架适配留在子包。测试和文档只使用合成数据。
+使用 Go 1.27.x 运行以下工具。不要把生产地址或凭据传入测试，手工设置的 GOBASE_ 变量可能触发集成测试。
+
+| 命令 | 验证目标 |
+| --- | --- |
+| `scripts/quality.sh lint` | 固定 golangci-lint v2.16.0 的默认规则，包含生产和测试代码 |
+| `scripts/quality.sh fuzz` | 逐个检查并运行九个模糊目标，每个默认 10 秒。可用 FUZZTIME 调整 |
+| `scripts/quality.sh bench` | 运行三轮，按同一工具链和机器对比分配次数与耗时中位数 |
+| `python3 -B scripts/integration.py` | 需要本机 Docker。七个临时服务，运行 14 项必测检查，包括 Kafka 消费组重平衡 |
+| `python3 -B scripts/failover.py` | 需要本机 Docker。三节点 MongoDB 主从切换，验证直连时的可写角色 |
+| `python3 -B scripts/consumer.py v0.0.0` | 在干净提交上将代码打包并通过临时代理安装，检查全部公共包及其 SDK 边界。先跑常规测试以填充依赖缓存 |
+| `scripts/quality.sh evidence /tmp/gobase-evidence` | 在干净提交上生成源码包、CycloneDX、许可证记录和校验值。目标目录必须尚不存在 |
+| `scripts/check-api.sh v0.2.0` | 按 [CI](.github/workflows/ci.yml) 固定的 apidiff 版本安装工具后，与正式标签比较公开 API |
+
+## 代码审查
+
+- 每次变更附失败用例与修复结果。主题采用 `type(scope): summary`。修复用 fix，新增用 feat，文档用 docs，测试用 test。破坏性变化使用 ! 或正文中的 BREAKING CHANGE 标记。
+- 公共接口、Go 版本、字段含义或采样规则发生变化时，更新[兼容约定](docs/compatibility.md)、[日志字段](log/schema.md)、示例和 [CHANGELOG](CHANGELOG.md)。新增公共路径需同步更新稳定性表和 scripts/consumer.py。
+- 新功能请给出两个可复用场景或独立公共价值说明。框架适配留在子包。说明资源何时移交、故障如何清理、停止是否可再次等待。升级 SDK 时比对独立消费者安装和依赖图。
+- 在 PR 说明已执行和未覆盖的环境。发布授权、分支规则及签名检查见[发布指南](docs/release.md)。

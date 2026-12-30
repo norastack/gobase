@@ -2,11 +2,11 @@
 
 本分支从 gobase v0.2.0 继续开发。原有 app、health、log 和 version 的公开接口保留。新代码按使用场景分包，入口与 SDK 适配器独立导入。所有新增路径都在评审中。
 
-[查看最终验收](verification.md) · [从旧调用迁移](migration.md) · [按场景选择新包](../../README.md#按场景选包) · [实现范围与验收条件](implementation.md)
+[本次修复与验收](remediation.md) · [初版拆包验收](verification.md) · [从旧调用迁移](migration.md) · [按场景选择新包](../../README.md#按场景选包) · [实现范围与验收条件](implementation.md)
 
 ## 交付清单
 
-本轮新增 **43 个可导入包**，与 v0.2.0 的 14 个包合计 57 个。另有一个[受保护接口的端到端示例](../../examples/protected/README.md)，不计入库包。测试目录计数会显示 58 项。
+本轮新增 **43 个可导入包**，与 v0.2.0 的 14 个包合计 57 个。另有[受保护接口](../../examples/protected/README.md)、[服务启停](../../examples/lifecycle/README.md)两个组合测试和一个内部期限检查包，不计入公共 API。
 
 | 场景 | 新增包与使用方法 | 重点行为 |
 | --- | --- | --- |
