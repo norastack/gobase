@@ -22,23 +22,24 @@ func AddFlags(fs *pflag.FlagSet, c *log.Config) {
 	fs.StringSliceVar(&c.OutputPaths, "log.output-paths", c.OutputPaths, "Comma-separated stdout, stderr or files")
 	fs.StringSliceVar(&c.HighPriorityOutputPaths, "log.high-priority-output-paths", c.HighPriorityOutputPaths, "Warn and error destinations")
 	fs.StringSliceVar(&c.RedactKeys, "log.redact-keys", c.RedactKeys, "Additional sensitive fields")
+	// Mark the canonical flag via Set too, so configuration loaders cannot
+	// override an explicit legacy switch with an environment or file value.
 	fs.BoolFunc("log.disable-caller", "Legacy inverse of log.add-caller", func(raw string) error {
 		v, err := strconv.ParseBool(raw)
-		if err == nil {
-			c.AddCaller = !v
+		if err != nil {
+			return err
 		}
-		return err
+		return fs.Set("log.add-caller", strconv.FormatBool(!v))
 	})
 	fs.BoolFunc("log.disable-stacktrace", "Legacy stack trace switch", func(raw string) error {
 		v, err := strconv.ParseBool(raw)
-		if err == nil {
-			if v {
-				c.StacktraceLevel = "off"
-			} else {
-				c.StacktraceLevel = "error"
-			}
+		if err != nil {
+			return err
 		}
-		return err
+		if v {
+			return fs.Set("log.stacktrace-level", "off")
+		}
+		return fs.Set("log.stacktrace-level", "error")
 	})
 	if c.Sampling == nil {
 		disabled := false
