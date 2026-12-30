@@ -3,6 +3,9 @@
 ## 未发布
 
 - 新增 `app`，提供 Cobra 命令、pflag 类型化选项、Viper 配置优先级、启动校验与信号取消。
+- 提供 NamedFlagSets 分组帮助、显式继承参数、mapstructure 标签、仅文件字段、配置别名和可选搜索目录。
+- 修复 JSON 大整数、重复配置路径及重复注册问题。配置来源诊断只展示键名和来源，帮助隐藏常见敏感默认值。
+- 新增校验后钩子、组件启动及逆序清理、协作关闭超时、退出码、`app/logging` 和 `version`。支持 `--version=raw` JSON 输出。
 - 修正 `log/pflag` 兼容开关的显式标记，避免配置文件或环境变量覆盖旧版 CLI 选择。
 
 ## [v0.1.0](https://github.com/norastack/gobase/releases/tag/v0.1.0) · 2026-12-30

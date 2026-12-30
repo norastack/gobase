@@ -1,4 +1,5 @@
-// Command demo-worker shows how a long-lived command owns its resources.
+// Command demo-worker shows grouped options, signal handling and automatic
+// logger cleanup for a long-lived service.
 package main
 
 import (
@@ -7,56 +8,59 @@ import (
 	"time"
 
 	"github.com/norastack/gobase/app"
-	"github.com/norastack/gobase/log"
-	logflags "github.com/norastack/gobase/log/pflag"
+	"github.com/norastack/gobase/app/logging"
+	"github.com/norastack/gobase/version"
 	"github.com/spf13/cobra"
-	"github.com/spf13/pflag"
 )
 
 type options struct {
 	interval time.Duration
-	logging  log.Config
-}
-
-func (o *options) AddFlags(fs *pflag.FlagSet) {
-	fs.DurationVar(&o.interval, "worker.interval", time.Minute, "interval between jobs")
-	logflags.AddFlags(fs, &o.logging)
+	logs     *logging.Component
 }
 
 func (o *options) Validate() error {
 	if o.interval <= 0 {
 		return fmt.Errorf("worker.interval must be positive")
 	}
-	return o.logging.Validate()
+	return o.logs.Validate()
 }
 
-func (o *options) run(cmd *cobra.Command, _ []string) error {
-	logger, err := log.New(o.logging)
+func run() error {
+	logs := logging.New("demo-worker")
+	opts := &options{logs: logs}
+	cmd, err := app.New(app.Config{
+		Use: "demo-worker", Short: "Run a periodic worker", Version: version.Read("").GitVersion,
+		Settings: opts,
+		Groups: func(g *app.NamedFlagSets) {
+			g.FlagSet("worker").DurationVar(&opts.interval, "worker.interval", time.Minute, "interval between jobs")
+			logs.AddFlags(g.FlagSet("log"))
+		},
+		Lifecycle: []app.Lifecycle{logs},
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			logger := logs.Logger()
+			ticker := time.NewTicker(opts.interval)
+			defer ticker.Stop()
+			logger.Infow("worker started", "interval_ms", opts.interval)
+			for {
+				select {
+				case <-cmd.Context().Done():
+					logger.Info("worker stopped")
+					return nil
+				case <-ticker.C:
+					logger.Debug("job completed")
+				}
+			}
+		},
+	})
 	if err != nil {
 		return err
 	}
-	ticker := time.NewTicker(o.interval)
-	defer ticker.Stop()
-	logger.Infow("worker started", "interval_ms", o.interval)
-	for {
-		select {
-		case <-cmd.Context().Done():
-			logger.Info("worker stopped")
-			return logger.Close()
-		case <-ticker.C:
-			logger.Debug("job completed")
-		}
-	}
+	return app.Run(cmd)
 }
 
 func main() {
-	opts := &options{logging: log.NewConfig("demo-worker")}
-	cmd, err := app.New(app.Config{Use: "demo-worker", Short: "Run a periodic worker", Version: "dev", Options: opts, RunE: opts.run})
-	if err == nil {
-		err = app.Run(cmd)
-	}
-	if err != nil {
+	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		os.Exit(app.ExitCode(err))
 	}
 }

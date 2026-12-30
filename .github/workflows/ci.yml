@@ -30,7 +30,7 @@ jobs:
           check-latest: true
       - name: Verify dependencies and code
         run: |
-          test -z "$(gofmt -l app log)"
+          test -z "$(gofmt -l app log version)"
           go mod tidy -diff
           go mod verify
           go vet ./...
@@ -39,6 +39,7 @@ jobs:
           CGO_ENABLED=0 go test -mod=readonly -count=1 ./...
       - name: Fuzz policy and configuration
         run: |
+          go test -run '^$' -fuzz '^FuzzJSONInput$' -fuzztime=10s ./app
           go test -run '^$' -fuzz '^FuzzConfig$' -fuzztime=10s ./log
           go test -run '^$' -fuzz '^FuzzNamespace$' -fuzztime=10s ./log
       - name: Verify independent consumer
