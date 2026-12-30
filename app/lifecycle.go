@@ -16,6 +16,10 @@ type Lifecycle interface {
 	Stop(context.Context) error
 }
 
+// Drainer is an optional lifecycle phase. All started components drain before
+// the first Stop, including on failed startup. Drain must be non-blocking.
+type Drainer interface{ Drain() }
+
 // Hook adapts independent setup and teardown callbacks to Lifecycle.
 type Hook struct {
 	OnStart func(context.Context) error
@@ -41,6 +45,11 @@ func (c Config) execute(cmd *cobra.Command, args []string) (err error) {
 	defer func() {
 		if started == 0 {
 			return
+		}
+		for i := started - 1; i >= 0; i-- {
+			if d, ok := c.Lifecycle[i].(Drainer); ok {
+				d.Drain()
+			}
 		}
 		shutdown, cancel := context.WithTimeout(context.WithoutCancel(ctx), c.ShutdownTimeout)
 		defer cancel()

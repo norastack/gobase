@@ -85,6 +85,10 @@ type Config struct {
 // Register application settings through Options, not the returned command's
 // extra flags. Additional Cobra flags remain CLI-only.
 func New(c Config) (*cobra.Command, error) {
+	return newCommand(c, nil)
+}
+
+func newCommand(c Config, watch *watchPlan) (*cobra.Command, error) {
 	c.Use = strings.TrimSpace(c.Use)
 	if c.Use == "" {
 		return nil, errors.New("app: command name is required")
@@ -165,7 +169,25 @@ func New(c Config) (*cobra.Command, error) {
 			tx.rollback()
 			return err
 		}
-		sources, err := schema.load(cmd, c, tx)
+		in, err := resolveInputs(cmd, c)
+		if err != nil {
+			tx.rollback()
+			return &UsageError{err}
+		}
+		run := c
+		if watch != nil {
+			// Subscribe before the first read so that an atomic save during
+			// startup is not lost. Also close on failed validation or startup.
+			session, err := watch.open(in, flags)
+			if err != nil {
+				tx.rollback()
+				return err
+			}
+			in = session.in
+			defer session.close()
+			run.Lifecycle = append(slices.Clip(c.Lifecycle), session)
+		}
+		sources, err := schema.load(in, c, tx)
 		if err == nil {
 			target := any(c.Options)
 			if target == nil {
@@ -178,10 +200,13 @@ func New(c Config) (*cobra.Command, error) {
 			return &UsageError{err}
 		}
 		tx.undo = nil
+		if watch != nil {
+			watch.publishInitial()
+		}
 		if c.ReportSources != nil {
 			c.ReportSources(sources)
 		}
-		return c.execute(cmd, args)
+		return run.execute(cmd, args)
 	}
 	return cmd, nil
 }

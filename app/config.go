@@ -63,7 +63,11 @@ const (
 	SourceDefault Source = "default"
 )
 
-func (s *schema) load(cmd *cobra.Command, c Config, tx *transaction) (map[string]Source, error) {
+// Pin the selected file and prefix for the lifetime of a command. The
+// contents of the file and the per-key environment are read on each load.
+type inputs struct{ path, prefix string }
+
+func resolveInputs(cmd *cobra.Command, c Config) (inputs, error) {
 	prefix := c.EnvPrefix
 	if prefix == "" {
 		prefix = cmd.CommandPath()
@@ -75,9 +79,14 @@ func (s *schema) load(cmd *cobra.Command, c Config, tx *transaction) (map[string
 		var err error
 		path, err = configPath(c, cmd.Name(), prefix+"CONFIG", f.Changed, f.Value.String())
 		if err != nil {
-			return nil, err
+			return inputs{}, err
 		}
 	}
+	return inputs{path, prefix}, nil
+}
+
+func (s *schema) load(in inputs, c Config, tx *transaction) (map[string]Source, error) {
+	path, prefix := in.path, in.prefix
 	values := make(map[string]any)
 	if path != "" {
 		root, err := readFile(path)
