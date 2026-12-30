@@ -1,0 +1,22 @@
+# 兼容范围
+
+| 范围 | 当前承诺 |
+| --- | --- |
+| 模块 | `github.com/norastack/gobase`，根目录统一打标签。所有子包使用同一版本 |
+| Go | go.mod 语言基线 1.26.0，持续测试 1.26.x 与 1.27.x 的最新补丁。生产环境使用有安全修复的最新补丁 |
+| 已验证环境 | Linux amd64，Go 1.26.12、1.27.5。CGO 开启时执行真实内存 SQLite 测试，关闭时覆盖纯 Go 路径 |
+| 直接使用核心 | 编译依赖限定为标准库、gobase/log、zap 和 multierr。zap.Field、zapcore.Entry 与 Core 是公开 API 的一部分 |
+| 适配器 | 版本以 go.mod 为准。GORM 1.31.0、Kratos 2.9.2、klog 2.140.0、logr 1.4.4、pflag 1.0.10、OTel 1.47.0 和 otelzap 0.21.0 |
+| 线格式 | [schema_version 1](../log/schema.md)。字段类型、单位、保留键、过滤和默认目标也必须评审 |
+| 维护范围 | 0.x 期间支持主线与最新开发版，变更在 CHANGELOG 明示。v1 前确认维护周期及迁移窗口 |
+
+核心与框架在不同包中，仍共用模块图。给框架升级版本可能改变其他消费者选择的版本。若出现不兼容，先回退到上一个可用组合，再评估拆分适配模块。更改最低 Go 版本、破坏性 API 或日志格式都要在发布说明中给出替代方式和回退方案。
+
+## 审查回归
+
+- `log/review_test.go` 检查作用域脱敏、错误分类、严格解码、关闭、镜像失败、阻塞、全局实例交接和 slog 兼容。两组 Fuzz 测试覆盖配置和命名空间。
+- `log/schema_test.go` 逐 token 检查重复键，比较 typed、Infow、slog 的最终数据。OTel 测试比较镜像与主输出的时间、耗时、当前 Span 及敏感字段。
+- `log/klog` 覆盖 Warning、Warningf、Warningln、InfoS、ErrorS、V(4) 以及恢复旧设置。GORM 使用合成绑定参数。
+- `log/benchmark_test.go` 包括动态上下文、预绑定、脱敏、调用位置、采样、并发和临时文件。文件用例衡量同步追加，未对每行执行 fsync。
+
+公开 API 对照使用 `scripts/check-api.sh <基线提交>`。基线尚无 Go 模块时首次建立接口，后续 PR 对比目标分支提交。CI 在检测到破坏性变更时失败。计划中的主版本迁移需要单独评审模块路径和接口基线，不能仅修改标签。
