@@ -78,10 +78,14 @@ func setup(t *testing.T) (*gorm.DB, *gormstore.Repository[item, int]) {
 	return db, repo
 }
 
+type sameTable item
+
+func (*sameTable) TableName() string { return "ITEMS" }
+
 func TestMigrateAndSchema(t *testing.T) {
 	db, closeDB := open(":memory:")
 	defer closeDB()
-	for _, models := range [][]any{nil, {&item{}, &item{}}, {&item{}, nil}, {(*item)(nil)}, {item{}}} {
+	for _, models := range [][]any{nil, {&item{}, &item{}}, {&item{}, &sameTable{}}, {&item{}, nil}, {(*item)(nil)}, {item{}}} {
 		if err := gormstore.Migrate(t.Context(), db, models...); !errors.Is(err, store.ErrConfig) {
 			t.Fatal(err)
 		}

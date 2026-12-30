@@ -169,3 +169,36 @@ func TestCancelDuringRenewal(t *testing.T) {
 		}
 	})
 }
+
+type delayed struct{ mock }
+
+func (*delayed) Claim(context.Context, string, string, time.Duration) (bool, error) {
+	time.Sleep(100 * time.Millisecond)
+	return true, nil
+}
+
+// Simulate a scheduler that has not delivered the caller's earlier deadline
+// yet. The backend response cannot transfer ownership after that deadline.
+type laggingDeadline struct {
+	context.Context
+	end time.Time
+}
+
+func (ctx laggingDeadline) Deadline() (time.Time, bool) { return ctx.end, true }
+func TestLateClaim(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx := laggingDeadline{t.Context(), time.Now().Add(50 * time.Millisecond)}
+		b := &delayed{}
+		lease, err := distlock.Acquire(ctx, b, "test", time.Second)
+		if lease != nil {
+			_ = lease.Release(t.Context())
+			t.Fatal("accepted late claim")
+		}
+		if !errors.Is(err, context.DeadlineExceeded) || !errors.Is(err, distlock.ErrBackend) {
+			t.Fatal(err)
+		}
+		if b.renews.Load() != 0 || b.drops.Load() != 0 {
+			t.Fatal("started background work")
+		}
+	})
+}

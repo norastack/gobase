@@ -55,7 +55,11 @@ func (*backendError) Is(target error) bool { return target == ErrBackend }
 // : or -. TTL must be between one second and 24 hours, in whole milliseconds.
 // ctx bounds only acquisition. Use a fresh context to release the lease.
 func Acquire(ctx context.Context, b Backend, key string, ttl time.Duration) (*Lease, error) {
-	if ctx == nil || b == nil || (reflect.ValueOf(b).Kind() == reflect.Pointer && reflect.ValueOf(b).IsNil()) || !keyPattern.MatchString(key) || ttl < time.Second || ttl > 24*time.Hour || ttl%time.Millisecond != 0 {
+	if ctx == nil || b == nil || !keyPattern.MatchString(key) ||
+		ttl < time.Second || ttl > 24*time.Hour || ttl%time.Millisecond != 0 {
+		return nil, ErrInvalid
+	}
+	if v := reflect.ValueOf(b); v.Kind() == reflect.Pointer && v.IsNil() {
 		return nil, ErrInvalid
 	}
 	if err := ctx.Err(); err != nil {
@@ -68,7 +72,13 @@ func Acquire(ctx context.Context, b Backend, key string, ttl time.Duration) (*Le
 	attempt, cancel := context.WithDeadline(ctx, deadline)
 	defer cancel()
 	ok, err := b.Claim(attempt, key, token, ttl)
-	if expired := attempt.Err(); expired != nil {
+	expired := attempt.Err()
+	if end, ok := attempt.Deadline(); expired == nil && ok && !time.Now().Before(end) {
+		// The caller's deadline may precede our lease budget. Its timer can
+		// run after the I/O completion, so check the clock as well.
+		expired = context.DeadlineExceeded
+	}
+	if expired != nil {
 		return nil, &backendError{errors.Join(expired, err)}
 	}
 	if err != nil {
@@ -76,9 +86,6 @@ func Acquire(ctx context.Context, b Backend, key string, ttl time.Duration) (*Le
 	}
 	if !ok {
 		return nil, ErrBusy
-	}
-	if !time.Now().Before(deadline) {
-		return nil, ErrLost
 	}
 
 	life, stop := context.WithCancel(context.Background())

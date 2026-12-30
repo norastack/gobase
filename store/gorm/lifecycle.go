@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"reflect"
+	"strings"
 
 	"github.com/norastack/gobase/store"
 	"gorm.io/gorm"
@@ -71,10 +72,11 @@ func Migrate(ctx context.Context, db *gorm.DB, models ...any) error {
 		if err := stmt.Parse(m); err != nil {
 			return errors.Join(store.ErrConfig, err)
 		}
-		if stmt.Table == "" || seen[stmt.Table] {
+		table := strings.ToLower(stmt.Table)
+		if table == "" || seen[table] {
 			return store.ErrConfig
 		}
-		seen[stmt.Table] = true
+		seen[table] = true
 	}
 	for _, m := range models {
 		if err := ctx.Err(); err != nil {

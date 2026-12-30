@@ -191,4 +191,35 @@ func verifyGuard(t *testing.T, ctx context.Context, b *sqllease.Backend, db *sql
 		t.Fatal(err)
 	}
 	check(2, 5)
+	if err := successor.Release(ctx); err != nil {
+		t.Fatal(err)
+	}
+	// Simulate an in-flight operation that outlives the lease. The callback
+	// holds the lease row, so the renewal worker cannot extend its ownership.
+	paused, err := b.Acquire(ctx, key, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer paused.Release(ctx)
+	err = paused.WithinTx(ctx, func(tx *sql.Tx) error {
+		if err := insert(tx, 8); err != nil {
+			return err
+		}
+		time.Sleep(1100 * time.Millisecond)
+		return nil
+	})
+	if !errors.Is(err, distlock.ErrLost) {
+		t.Fatal("expired transaction", err)
+	}
+	check(2, 5)
+	if err = paused.Release(ctx); !errors.Is(err, distlock.ErrLost) {
+		t.Fatal(err)
+	}
+	replacement, err := b.Acquire(ctx, key, 5*time.Second)
+	if err != nil {
+		t.Fatal("takeover after rollback", err)
+	}
+	if err = replacement.Release(ctx); err != nil {
+		t.Fatal(err)
+	}
 }
