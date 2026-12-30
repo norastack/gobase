@@ -63,3 +63,18 @@
 - 任务名称、一次执行的 ID、重复投递的操作 ID 各有生命周期。用 [id](../../id/README.md) 创建资源或请求标识，按同一操作复用。短码仅用于展示，机器编号由部署方分配，旧 ID 继续按不透明字符串读取。
 - [retry.Do](../../retry/README.md) 的次数包含首次调用。旧 wait 回调返回 false、nil 的路径应对照 Poll 验证首次触发时间。不能把每次非空错误都归为可重试，也不能同时让 SDK 和外层无限重放。
 - 已经确认提交的请求，即使随后上下文取消也要保留结果。无法确定提交结果时，用操作 ID 查询状态。单一锁的持有状态不能证明历史写入是否成功。
+
+## 不同后端的接入选择
+
+| 旧调用 | 本分支的组合 | 所有权及失效边界 |
+| --- | --- | --- |
+| db.NewMySQL、db.NewPostgreSQL | [sqlpool/mysql](../../sqlpool/mysql/README.md) 或 [sqlpool/postgres](../../sqlpool/postgres/README.md) 构造底层池，再交给所选 ORM | 驱动负责解析 DSN，调用方显式选择数据库、TLS 和凭据来源。禁止默认口令或把 DSN 写进启动日志。已探活的池避免在 ORM 再次无期限 Ping |
+| RedisOptions.NewClient | [redisclient.Open](../../redisclient/README.md) | 只处理单节点。明确命令和拨号重试的不同预算。关闭由持有客户端的组件负责，借用它的锁、撤销表先停止 |
+| jwt/store/redis | [authn/redis.New](../../authn/redis/README.md) | 撤销键按发行方、用途、令牌 ID 隔离。绝对截止时间要求时钟同步。高可用、持久化和淘汰策略是部署责任，不把通用缓存配置视为可靠撤销表 |
+| 旧 distlock 单例 | [distlock.Acquire](../../distlock/lease.go) 返回每次获取专用的对象 | 把竞争、后端故障、已失去租约分开处理。在任务运行期间观察 Done，最终用新的有限期限释放。租约失效后禁止恢复旧操作 |
+| SQL 任务更新 | [distlock/sql](../../distlock/sql/guard.go) 的 Acquire 与 WithinTx | 在相同数据库和事务中检查持有者并写入。回调只使用传入的 tx，不做 DDL 或外部调用。事务持有行锁时会阻塞续期，必须远短于租约期限 |
+| Redis 任务协调 | [distlock/redis](../../distlock/redis/redis.go) | 使用有独立前缀的权威节点。按令牌核对后才能续租或删除。跨库写入仍需目标端保护，不能从协调成功推断数据提交成功 |
+
+### 从旧锁切换
+
+先停止产生新任务，等待旧执行者退出、旧租约清除，再启用新适配器。两个不同后端即便用同一个键也不能互斥。迁移时保留已提交的操作 ID。若当前后端只有“先读取、再删除”两个独立步骤，禁止把这种操作包装成原子释放。回退采用相同的排空顺序。
