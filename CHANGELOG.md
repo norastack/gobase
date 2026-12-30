@@ -1,10 +1,9 @@
 # 变更记录
 
-## 未发布
+## [v0.2.0](https://github.com/norastack/gobase/releases/tag/v0.2.0) · 2026-12-31
 
-- 提供可选 Reload[T] 目录监听，按启动优先级合并新快照，校验失败保留旧配置，兼容原子保存及 ConfigMap 投射卷切换。
+- 提供可选 `Reload[T]` 目录监听，按启动优先级合并新快照，校验失败保留旧配置，兼容原子保存及 ConfigMap 投射卷切换。
 - 提供 health、app/health、app/k8s。增加存活、就绪、并发探测合并、缓存、超时、排空与 Kubernetes 分组适配。生命周期会在全部 Stop 之前调用可选的 Drain。
-
 - 新增 `app`，提供 Cobra 命令、pflag 类型化选项、Viper 配置优先级、启动校验与信号取消。
 - 提供 NamedFlagSets 分组帮助、显式继承参数、mapstructure 标签、仅文件字段、配置别名和可选搜索目录。
 - 修复 JSON 大整数、重复配置路径及重复注册问题。配置来源诊断只展示键名和来源，帮助隐藏常见敏感默认值。

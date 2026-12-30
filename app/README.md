@@ -2,7 +2,13 @@
 
 `github.com/norastack/gobase/app` 用于一次性 CLI 命令和常驻服务。Cobra 处理命令、位置参数、帮助和版本，pflag 定义选项及其类型，Viper 读取配置文件和环境变量。每个命令有自己的选项和配置实例。
 
-**当前在开发分支，已发布的 v0.1.0 仅包含 log。** 在 gobase 根目录可以直接运行示例。
+自 v0.2.0 起提供。需要 Go 1.26 或更高版本。配置好私有仓库读取权限并将 `github.com/norastack/*` 加入 `GOPRIVATE` 后安装。
+
+```bash
+go get github.com/norastack/gobase/app@v0.2.0
+```
+
+在 gobase 根目录可以直接运行示例。
 
 ## 常驻服务扩展
 

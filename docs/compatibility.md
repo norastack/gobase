@@ -6,7 +6,7 @@
 | Go | go.mod 语言基线 1.26.0，持续测试 1.26.x 与 1.27.x 的最新补丁。生产环境使用有安全修复的最新补丁 |
 | 已验证环境 | Linux amd64，Go 1.26.12、1.27.5。CGO 开启时执行真实内存 SQLite 测试，关闭时覆盖纯 Go 路径 |
 | 仅使用 log | 编译依赖限定为标准库、gobase/log、zap 和 multierr。zap.Field、zapcore.Entry 与 Core 是公开 API 的一部分 |
-| 仅使用 app（未发布） | Cobra 1.10.2、pflag 1.0.10、Viper 1.21.0。分组使用独立 pflag 集合，Settings 只发现显式标签。app/logging 单独引入日志实现。见 [app 使用约定](../app/README.md) |
+| 仅使用 app（v0.2.0 起） | Cobra 1.10.2、pflag 1.0.10、Viper 1.21.0。分组使用独立 pflag 集合，Settings 只发现显式标签。app/logging 单独引入日志实现。见 [app 使用约定](../app/README.md) |
 | health 与 app/health | 独立探针只依赖标准库。app/health 可选接入参数与生命周期，启动未就绪，排空后不能恢复 |
 | 热更新与 Kubernetes | fsnotify v1.9.0。仅 app/k8s 导入 component-base v0.37.0 的 cli/flag。ConfigMap 更新通过本地投射卷链接切换测试 |
 | 适配器 | 版本以 go.mod 为准。GORM 1.31.0、Kratos 2.9.2、klog 2.140.0、logr 1.4.4、pflag 1.0.10、OTel 1.47.0 和 otelzap 0.21.0 |
