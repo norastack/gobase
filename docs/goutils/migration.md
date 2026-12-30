@@ -44,3 +44,22 @@
 - 就绪、存活与请求是否准入分别处理。[health](../../health/README.md) 的 /readyz 放行前，先确保必需资源与服务注册完成。长连接要有应用自己的退出机制。
 - [metrics.NewRegistry](../../metrics/metrics.go) 为每个程序创建独立注册表。HTTP 路由使用模板白名单，日志的 duration_ms 和指标直方图的秒数分别校验。确认新采集成功后再移除旧采集路径。
 - CLI、健康路径、日志字段和版本输出分别按 [18 的兼容清单](18-baseline.md) 迁移。保持原命令和告警规则的回退窗口。
+
+## 原生 gRPC、Kratos 与 HTTP 网关
+
+选择一个负责启停的组件。若入口已经使用 Kratos 传输，使用 [app/kratos](../../app/kratos/README.md) 注入 transport.Server 与注册器。若直接使用生成的服务注册函数，选择 [grpcserver](../../grpcserver/README.md)。一个监听地址不能同时交给两个组件。
+
+| 旧路径 | 新接法 | 容易遗漏的步骤 |
+| --- | --- | --- |
+| JSON、查询与路径绑定 | [httpapi.Decoder](../../httpapi/README.md) | 在解码前设请求体上限，明确各字段允许的来源。路径标识与主体从可信路由或验证结果获取。响应写入失败时避免再次写头 |
+| 手动构造 grpc.Server | 在 grpcserver.New 的回调中交给 grpc.ServiceRegistrar，由实例注册健康服务 | 声明必需服务名单，等所有依赖就绪后再调用 SetReady。Drain 后不可恢复 |
+| gRPC 错误透传 | [grpcerror.Mapper](../../errorsx/grpcerror/README.md) | 两端批准同一个类别与原因，拒绝不受信的服务域和任意详情。用流式终止样例单独验证 |
+| 同一 TLS 配置供两个方向使用 | [grpcgateway.New](../../grpcgateway/README.md) 分开上游客户端与下游 HTTP 服务器 | 明确服务器名、信任根和连接所有者。检查枚举是数字还是名称。上游连接就绪需要显式探测 |
+| 服务注册 | Kratos 适配器只在 Ready 成功后尝试注册 | 实例 ID 每次启动独享，撤销失败仍要停止传输。注册结果不明时由注册器核实，禁止仅凭服务名删除其他记录 |
+
+## 定时任务、租约与重试
+
+- 将旧 watch 的秒字段表达式交给 [schedule](../../schedule/README.md) 时显式设置 Seconds。旧顺延执行改为跳过或受并发上限约束的并行执行。需要逐次补偿的任务应先持久化每个槽位。更新规则失败时保留原任务。
+- 任务名称、一次执行的 ID、重复投递的操作 ID 各有生命周期。用 [id](../../id/README.md) 创建资源或请求标识，按同一操作复用。短码仅用于展示，机器编号由部署方分配，旧 ID 继续按不透明字符串读取。
+- [retry.Do](../../retry/README.md) 的次数包含首次调用。旧 wait 回调返回 false、nil 的路径应对照 Poll 验证首次触发时间。不能把每次非空错误都归为可重试，也不能同时让 SDK 和外层无限重放。
+- 已经确认提交的请求，即使随后上下文取消也要保留结果。无法确定提交结果时，用操作 ID 查询状态。单一锁的持有状态不能证明历史写入是否成功。
