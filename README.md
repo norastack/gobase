@@ -2,7 +2,7 @@
 
 [NoraStack](https://github.com/norastack/norastack) 各 Go 项目按需引入的公共基础库。它集中解决多个服务都会遇到的运行时问题，例如如何判断服务还能不能接单、数据库连接失败时谁来释放资源。
 
-**当前阶段 · 首个包试用**　Go 模块为 `github.com/norastack/gobase`，最低 Go 版本为 1.26。首个实现 [log](log/README.md) 基于 Zap，提供独立实例、进程默认值与[可选框架适配器](log/adapters.md)，尚未发布版本。其他包仍在规划中。
+**当前阶段 · 首个包试用**　Go 模块为 `github.com/norastack/gobase`，最低 Go 版本为 1.26。首个实现 [log](log/README.md) 基于 Zap，提供独立实例、进程默认值与[可选框架适配器](log/adapters.md)，当前候选版本为 [v0.1.0-rc.1](https://github.com/norastack/gobase/releases/tag/v0.1.0-rc.1)。其他包仍在规划中。
 
 [日志字段](log/schema.md) · [兼容范围](docs/compatibility.md) · [贡献指南](CONTRIBUTING.md) · [版本与发布](docs/release.md) · [变更记录](CHANGELOG.md) · [安全报告](SECURITY.md) · [MIT](LICENSE)
 
