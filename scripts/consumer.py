@@ -89,3 +89,32 @@ func main() {
     if deps.get(module) != version or any(name.startswith(("go.uber.org/zap", "k8s.io/", "gorm.io/")) for name in deps):
         sys.exit("unexpected CLI dependency or module version")
     print("CLI module installation passed", version, git("rev-parse", "HEAD"))
+
+    # Probes can be mounted without importing a CLI or Kubernetes framework.
+    root = Path(work) / "health"
+    root.mkdir()
+    run("go", "mod", "init", "example.org/health")
+    (root / "main.go").write_text('''package main
+import (
+    "context"
+    "net/http/httptest"
+    "github.com/norastack/gobase/health"
+)
+func main() {
+    s, err := health.New(health.Config{})
+    if err != nil { panic(err) }
+    defer s.Stop(context.Background())
+    s.SetReady(true)
+    rr := httptest.NewRecorder()
+    s.ServeHTTP(rr, httptest.NewRequest("GET", "/readyz", nil))
+    if rr.Code != 200 { panic(rr.Code) }
+}
+''')
+    run("go", "get", f"{module}/health@{version}")
+    run("go", "build", "-mod=readonly", "-o", "probe", ".")
+    run("./probe")
+    modules = run("go", "version", "-m", "probe")
+    deps = {p[1]: p[2] for line in modules.splitlines() if (p := line.split()) and p[0] == "dep"}
+    if deps != {module: version}:
+        sys.exit("health must only depend on the standard library")
+    print("Health module installation passed", version, git("rev-parse", "HEAD"))

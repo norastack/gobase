@@ -2,7 +2,7 @@
 
 [NoraStack](https://github.com/norastack/norastack) 各 Go 项目按需引入的公共基础库。它集中解决多个服务都会遇到的运行时问题，例如如何判断服务还能不能接单、数据库连接失败时谁来释放资源。
 
-**当前版本 · v0.1.0**　Go 模块为 `github.com/norastack/gobase`，最低 Go 版本为 1.26。首个实现 [log](log/README.md) 基于 Zap，提供独立实例、进程默认值与[可选框架适配器](log/adapters.md)，详见[发行说明](https://github.com/norastack/gobase/releases/tag/v0.1.0)。开发分支新增 [app](app/README.md)、可选 [app/logging](app/logging) 和 [version](version)，尚未包含在 v0.1.0 中。
+**当前版本 · v0.1.0**　Go 模块为 `github.com/norastack/gobase`，最低 Go 版本为 1.26。首个实现 [log](log/README.md) 基于 Zap，提供独立实例、进程默认值与[可选框架适配器](log/adapters.md)，详见[发行说明](https://github.com/norastack/gobase/releases/tag/v0.1.0)。开发分支新增 [app](app/README.md)、[health](health/README.md)、[version](version) 及可选适配器，尚未包含在 v0.1.0 中。
 
 [日志字段](log/schema.md) · [兼容范围](docs/compatibility.md) · [贡献指南](CONTRIBUTING.md) · [版本与发布](docs/release.md) · [变更记录](CHANGELOG.md) · [安全报告](SECURITY.md) · [MIT](LICENSE)
 
@@ -21,9 +21,9 @@
 
 | 时机 | 候选能力 | 提供给使用方的能力 | 留给使用方的决定 |
 | --- | --- | --- | --- |
-| 开发中 | [`app`](app/README.md) | 分组命令、严格配置、生命周期、版本与退出码 | 业务校验、资源启动顺序、收到取消后的排空策略 |
+| 开发中 | [`app`](app/README.md) | 分组命令、严格配置、热更新、生命周期、版本与退出码 | 业务校验、资源启动顺序、收到取消后的排空策略 |
 | 试用中 | [`log`](log/README.md) | 统一配置、分流、采样、字段保护、错误分类和框架接入 | 注入输出和上下文，决定采样参数、错误分类、告警和审计 |
-| 待验证 | `health` | 分开计算存活与就绪，合并并发探测，支持超时和短时缓存 | 哪些依赖中断时停止接单，何时开始排空 |
+| 开发中 | [`health`](health/README.md) | 分开计算存活与就绪，合并并发探测，支持超时和短时缓存 | 哪些依赖中断时停止接单，何时开始排空 |
 | 采用 `database/sql` 后 | `sqlpool` | 接收 `driver.Connector`，校验连接池参数，限时探活，失败关池，成功返回 `*sql.DB` | 选择 MySQL 或 PostgreSQL 驱动，注入凭证，定义事务、迁移与租户隔离 |
 | 多个服务出现共同需求后 | HTTP、指标与追踪 | 复用连接配置和可选的观测适配，优先交还原生类型 | 流式中断策略、采样、审计、计费与告警阈值 |
 | 选用对应中间件后 | Redis、Kafka | 复用连接校验、探活和资源关闭，按需引入客户端 | 缓存键和失效、消息幂等、提交位点、重试与死信 |

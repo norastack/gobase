@@ -1,0 +1,5 @@
+health:
+  check-address: 127.0.0.1:0
+worker:
+  accept: true
+  interval: 1s

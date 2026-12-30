@@ -4,6 +4,16 @@
 
 **当前在开发分支，已发布的 v0.1.0 仅包含 log。** 在 gobase 根目录可以直接运行示例。
 
+## 常驻服务扩展
+
+| 能力 | 接入方式 |
+| --- | --- |
+| [配置热更新](reload.md) | 使用 Reload[T].Command，读取独立、经校验的最新快照 |
+| [健康检查](../health/README.md) | 直接使用 health.Server，或用 app/health 注册参数及生命周期 |
+| [Kubernetes 适配](k8s/README.md) | 用 app/k8s.New 接收已有 NamedFlagSets 选项 |
+
+[组合示例](testdata/reload/main.go) 在运行中更新接单开关和轮询间隔，拒绝热改监听地址。普通命令不会主动开端口或启动配置监听器。
+
 ## 一次性命令
 
 小命令可以用 `app.FlagsFunc` 注册参数。完整可运行示例见 [example_test.go](example_test.go)。
@@ -117,7 +127,7 @@ Settings 必须是结构体指针，缺省时读取 Options 上的标签。支�
 1. Cobra 解析参数、位置参数和原生钩子。帮助和版本命令提前返回。原生 PreRunE 早于配置合并，需要最终配置的逻辑请放到 BeforeRun。
 2. 合并配置后依次调用 Complete、Validate。优先选择 Options 的方法，未提供 Options 时使用 Settings 的方法。两者都是可选的。校验阶段不要打开数据库、文件或监听端口。
 3. 按顺序调用 Lifecycle 的 Start，随后调用 BeforeRun 和 RunE。任一步失败均不继续启动。可用 `app.Hook{OnStart: ..., OnStop: ...}` 组合函数。
-4. 对已成功启动的组件逆序调用 Stop。一个 Stop 返回错误不阻断后续清理。失败的 Start 负责释放其部分资源。Stop 共享一个与请求取消分离的超时上下文，默认 15 秒，可通过 ShutdownTimeout 设置。关闭期限是协作式的，组件必须处理 ctx.Done()。运行及关闭错误通过 errors.Join 合并。
+4. 先逆序调用所有已启动组件的可选 Drain()，再逆序调用 Stop。Drain 应立即停止接单且不能阻塞。一个 Stop 返回错误不阻断后续清理。失败的 Start 负责释放其部分资源。Stop 共享一个与请求取消分离的超时上下文，默认 15 秒，可通过 ShutdownTimeout 设置。关闭期限是协作式的，组件必须处理 ctx.Done()。运行及关闭错误通过 errors.Join 合并。
 
 将日志组件放在 Lifecycle 首位，保证最后关闭。可用 `logging.New("worker")` 配置日志，调用其 AddFlags 注册参数，使用 Logger() 获取实例。设置 StartupVersion 可输出公开的版本和 Go 运行时信息。Global 默认关闭，仅在独占进程默认日志器的程序中开启；退出时恢复原实例。核心 app 不导入 Zap 和 Kubernetes。
 
@@ -131,4 +141,4 @@ Settings 必须是结构体指针，缺省时读取 Options 上的标签。支�
 
 已有 Options.AddFlags、Complete 和 Validate 可以直接复用。使用旧 Flags 方法的服务可先将 opts 作为 Settings，在 Groups 中按原 Order 逐组调用 `g.FlagSet(name).AddFlagSet(old.FlagSets[name])`。旧结构已注册 config/version 时需去重。Runner 可把自定义配置搜索改为 SearchPaths，并用 Cobra 原生 AddCommand 挂载已有子命令。不要同时使用旧全局 Viper 加载器。
 
-当前没有引入 Kubernetes 类型、配置热更新或默认健康服务。每个命令自行持有配置，版本信息属于最终执行程序，日志和资源由显式注册的组件管理。
+核心 app 不导入 Kubernetes。需要 component-base 接口时可直接使用 [app/k8s](k8s/README.md)。每个命令自行持有配置，版本信息属于最终执行程序，日志和资源由显式注册的组件管理。

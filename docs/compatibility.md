@@ -7,6 +7,8 @@
 | 已验证环境 | Linux amd64，Go 1.26.12、1.27.5。CGO 开启时执行真实内存 SQLite 测试，关闭时覆盖纯 Go 路径 |
 | 仅使用 log | 编译依赖限定为标准库、gobase/log、zap 和 multierr。zap.Field、zapcore.Entry 与 Core 是公开 API 的一部分 |
 | 仅使用 app（未发布） | Cobra 1.10.2、pflag 1.0.10、Viper 1.21.0。分组使用独立 pflag 集合，Settings 只发现显式标签。app/logging 单独引入日志实现。见 [app 使用约定](../app/README.md) |
+| health 与 app/health | 独立探针只依赖标准库。app/health 可选接入参数与生命周期，启动未就绪，排空后不能恢复 |
+| 热更新与 Kubernetes | fsnotify v1.9.0。仅 app/k8s 导入 component-base v0.37.0 的 cli/flag。ConfigMap 更新通过本地投射卷链接切换测试 |
 | 适配器 | 版本以 go.mod 为准。GORM 1.31.0、Kratos 2.9.2、klog 2.140.0、logr 1.4.4、pflag 1.0.10、OTel 1.47.0 和 otelzap 0.21.0 |
 | 线格式 | [schema_version 1](../log/schema.md)。字段类型、单位、保留键、过滤和默认目标也必须评审 |
 | 维护范围 | 0.x 期间支持主线与最新开发版，变更在 CHANGELOG 明示。v1 前确认维护周期及迁移窗口 |
@@ -14,6 +16,8 @@
 核心与框架在不同包中，仍共用模块图。给框架升级版本可能改变其他消费者选择的版本。若出现不兼容，先回退到上一个可用组合，再评估拆分适配模块。更改最低 Go 版本、破坏性 API 或日志格式都要在发布说明中给出替代方式和回退方案。
 
 ## 审查回归
+
+- app 热更新覆盖原子保存、删除恢复、CLI 和环境覆盖、校验失败与并发读取。health 通过真实 HTTP 测试监听失败、超时、并发合并、缓存、排空和端口释放。app/k8s 用真实 component-base 分组检查帮助、冲突、归一化与生命周期。
 
 - `log/review_test.go` 检查作用域脱敏、错误分类、严格解码、关闭、镜像失败、阻塞、全局实例交接和 slog 兼容。两组 Fuzz 测试覆盖配置和命名空间。
 - `log/schema_test.go` 逐 token 检查重复键，比较 typed、Infow、slog 的最终数据。OTel 测试比较镜像与主输出的时间、耗时、当前 Span 及敏感字段。

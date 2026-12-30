@@ -30,11 +30,12 @@ jobs:
           check-latest: true
       - name: Verify dependencies and code
         run: |
-          test -z "$(gofmt -l app log version)"
+          test -z "$(gofmt -l app health log version)"
           go mod tidy -diff
           go mod verify
           go vet ./...
           go build -mod=readonly -o "$RUNNER_TEMP/demo-worker" ./app/testdata/worker
+          go build -mod=readonly -o "$RUNNER_TEMP/reload-demo" ./app/testdata/reload
           go test -mod=readonly -race -count=1 -cover ./...
           CGO_ENABLED=0 go test -mod=readonly -count=1 ./...
       - name: Fuzz policy and configuration
