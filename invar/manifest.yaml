@@ -1,0 +1,14 @@
+apiVersion: invar.dev/v1alpha1
+kind: PackageManifest
+metadata: {name: gobase}
+spec:
+  module: github.com/norastack/gobase
+  requires:
+    capabilities: [module-selection, parameter-validation, protected-paths]
+  compatibility:
+    moduleVersions: [v0.3.0, v0.4.0, local]
+  exports:
+    packs:
+      - {id: gobase/cmd-app, path: packs/cmd-app}
+    conventions:
+      - {id: gobase/app, path: conventions/app.yaml}

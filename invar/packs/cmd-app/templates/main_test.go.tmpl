@@ -1,0 +1,29 @@
+{{- $daemon := eq .variant "daemon-two-phase" -}}
+package main
+
+import (
+	"bytes"
+	"testing"
+
+	"github.com/norastack/gobase/app"
+)
+
+func TestCommand(t *testing.T) {
+	cmd, err := newCommand()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	cmd.SetOut(&out)
+{{- if $daemon }}
+	cmd.SetArgs([]string{"--health.timeout=-1s"})
+	if err := cmd.ExecuteContext(t.Context()); app.ExitCode(err) != 2 || out.Len() != 0 {
+		t.Fatalf("invalid timeout: err=%v output=%q", err, out.String())
+	}
+{{- else }}
+	cmd.SetArgs([]string{"--message=done"})
+	if err := cmd.ExecuteContext(t.Context()); app.ExitCode(err) != 0 || out.String() != "done\n" {
+		t.Fatalf("unexpected result: err=%v output=%q", err, out.String())
+	}
+{{- end }}
+}

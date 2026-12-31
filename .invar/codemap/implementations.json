@@ -1,0 +1,1186 @@
+[
+  {
+    "from": "app/k8s::Options",
+    "to": "app/k8s::lifecycle",
+    "kind": "value",
+    "file": "app/k8s/command.go",
+    "line": 103,
+    "column": 6
+  },
+  {
+    "from": "app/k8s::Options",
+    "to": "app/k8s#test::options",
+    "kind": "pointer",
+    "file": "app/k8s/command_test.go",
+    "line": 19,
+    "column": 6
+  },
+  {
+    "from": "app/k8s::Options.Flags",
+    "to": "app/k8s::Options.Flags",
+    "kind": "method",
+    "file": "app/k8s/command.go",
+    "line": 21,
+    "column": 2,
+    "via": "app/k8s::lifecycle"
+  },
+  {
+    "from": "app/k8s::Options.Flags",
+    "to": "app/k8s#test::options.Flags",
+    "kind": "method",
+    "file": "app/k8s/command_test.go",
+    "line": 24,
+    "column": 19,
+    "via": "app/k8s#test::options"
+  },
+  {
+    "from": "app::Drainer",
+    "to": "app/health::Component",
+    "kind": "pointer",
+    "file": "app/health/health.go",
+    "line": 16,
+    "column": 6
+  },
+  {
+    "from": "app::Drainer",
+    "to": "app/kratos::Adapter",
+    "kind": "pointer",
+    "file": "app/kratos/adapter.go",
+    "line": 41,
+    "column": 6
+  },
+  {
+    "from": "app::Drainer",
+    "to": "app::watchSession",
+    "kind": "pointer",
+    "file": "app/reload.go",
+    "line": 158,
+    "column": 6
+  },
+  {
+    "from": "app::Drainer",
+    "to": "grpcserver::Endpoint",
+    "kind": "pointer",
+    "file": "grpcserver/server.go",
+    "line": 34,
+    "column": 6
+  },
+  {
+    "from": "app::Drainer",
+    "to": "health::Server",
+    "kind": "pointer",
+    "file": "health/server.go",
+    "line": 35,
+    "column": 6
+  },
+  {
+    "from": "app::Drainer",
+    "to": "schedule::Scheduler",
+    "kind": "pointer",
+    "file": "schedule/schedule.go",
+    "line": 64,
+    "column": 6
+  },
+  {
+    "from": "app::Drainer.Drain",
+    "to": "app/health::Component.Drain",
+    "kind": "method",
+    "file": "app/health/health.go",
+    "line": 51,
+    "column": 21,
+    "via": "app/health::Component"
+  },
+  {
+    "from": "app::Drainer.Drain",
+    "to": "app/kratos::Adapter.Drain",
+    "kind": "method",
+    "file": "app/kratos/adapter.go",
+    "line": 195,
+    "column": 19,
+    "via": "app/kratos::Adapter"
+  },
+  {
+    "from": "app::Drainer.Drain",
+    "to": "app::watchSession.Drain",
+    "kind": "method",
+    "file": "app/reload.go",
+    "line": 199,
+    "column": 24,
+    "via": "app::watchSession"
+  },
+  {
+    "from": "app::Drainer.Drain",
+    "to": "grpcserver::Endpoint.Drain",
+    "kind": "method",
+    "file": "grpcserver/server.go",
+    "line": 165,
+    "column": 20,
+    "via": "grpcserver::Endpoint"
+  },
+  {
+    "from": "app::Drainer.Drain",
+    "to": "health::Server.Drain",
+    "kind": "method",
+    "file": "health/server.go",
+    "line": 93,
+    "column": 18,
+    "via": "health::Server"
+  },
+  {
+    "from": "app::Drainer.Drain",
+    "to": "schedule::Scheduler.Drain",
+    "kind": "method",
+    "file": "schedule/schedule.go",
+    "line": 252,
+    "column": 21,
+    "via": "schedule::Scheduler"
+  },
+  {
+    "from": "app::Lifecycle",
+    "to": "app/health::Component",
+    "kind": "pointer",
+    "file": "app/health/health.go",
+    "line": 16,
+    "column": 6
+  },
+  {
+    "from": "app::Lifecycle",
+    "to": "app/kratos::Adapter",
+    "kind": "pointer",
+    "file": "app/kratos/adapter.go",
+    "line": 41,
+    "column": 6
+  },
+  {
+    "from": "app::Lifecycle",
+    "to": "app/kratos#test::server",
+    "kind": "pointer",
+    "file": "app/kratos/adapter_test.go",
+    "line": 23,
+    "column": 6
+  },
+  {
+    "from": "app::Lifecycle",
+    "to": "app/kratos#test::waitForCancel",
+    "kind": "value",
+    "file": "app/kratos/adapter_test.go",
+    "line": 244,
+    "column": 6
+  },
+  {
+    "from": "app::Lifecycle",
+    "to": "app/kratos#test::cleanupFailure",
+    "kind": "value",
+    "file": "app/kratos/adapter_test.go",
+    "line": 306,
+    "column": 6
+  },
+  {
+    "from": "app::Lifecycle",
+    "to": "app::Hook",
+    "kind": "value",
+    "file": "app/lifecycle.go",
+    "line": 24,
+    "column": 6
+  },
+  {
+    "from": "app::Lifecycle",
+    "to": "app/logging::Component",
+    "kind": "pointer",
+    "file": "app/logging/logging.go",
+    "line": 17,
+    "column": 6
+  },
+  {
+    "from": "app::Lifecycle",
+    "to": "app::watchSession",
+    "kind": "pointer",
+    "file": "app/reload.go",
+    "line": 158,
+    "column": 6
+  },
+  {
+    "from": "app::Lifecycle",
+    "to": "authz::Refresher",
+    "kind": "pointer",
+    "file": "authz/refresh.go",
+    "line": 32,
+    "column": 6
+  },
+  {
+    "from": "app::Lifecycle",
+    "to": "examples/lifecycle#test::listener",
+    "kind": "pointer",
+    "file": "examples/lifecycle/lifecycle_test.go",
+    "line": 21,
+    "column": 6
+  },
+  {
+    "from": "app::Lifecycle",
+    "to": "grpcserver::Endpoint",
+    "kind": "pointer",
+    "file": "grpcserver/server.go",
+    "line": 34,
+    "column": 6
+  },
+  {
+    "from": "app::Lifecycle",
+    "to": "health::Server",
+    "kind": "pointer",
+    "file": "health/server.go",
+    "line": 35,
+    "column": 6
+  },
+  {
+    "from": "app::Lifecycle",
+    "to": "httpserver::Endpoint",
+    "kind": "pointer",
+    "file": "httpserver/endpoint.go",
+    "line": 24,
+    "column": 6
+  },
+  {
+    "from": "app::Lifecycle",
+    "to": "schedule::Scheduler",
+    "kind": "pointer",
+    "file": "schedule/schedule.go",
+    "line": 64,
+    "column": 6
+  },
+  {
+    "from": "app::Lifecycle",
+    "to": "telemetry::Tracing",
+    "kind": "pointer",
+    "file": "telemetry/telemetry.go",
+    "line": 44,
+    "column": 6
+  },
+  {
+    "from": "app::Lifecycle.Start",
+    "to": "app/health::Component.Start",
+    "kind": "method",
+    "file": "app/health/health.go",
+    "line": 36,
+    "column": 21,
+    "via": "app/health::Component"
+  },
+  {
+    "from": "app::Lifecycle.Start",
+    "to": "app/kratos::Adapter.Start",
+    "kind": "method",
+    "file": "app/kratos/adapter.go",
+    "line": 101,
+    "column": 19,
+    "via": "app/kratos::Adapter"
+  },
+  {
+    "from": "app::Lifecycle.Start",
+    "to": "app/kratos#test::server.Start",
+    "kind": "method",
+    "file": "app/kratos/adapter_test.go",
+    "line": 32,
+    "column": 18,
+    "via": "app/kratos#test::cleanupFailure"
+  },
+  {
+    "from": "app::Lifecycle.Start",
+    "to": "app/kratos#test::server.Start",
+    "kind": "method",
+    "file": "app/kratos/adapter_test.go",
+    "line": 32,
+    "column": 18,
+    "via": "app/kratos#test::server"
+  },
+  {
+    "from": "app::Lifecycle.Start",
+    "to": "app/kratos#test::waitForCancel.Start",
+    "kind": "method",
+    "file": "app/kratos/adapter_test.go",
+    "line": 249,
+    "column": 24,
+    "via": "app/kratos#test::waitForCancel"
+  },
+  {
+    "from": "app::Lifecycle.Start",
+    "to": "app::Hook.Start",
+    "kind": "method",
+    "file": "app/lifecycle.go",
+    "line": 29,
+    "column": 15,
+    "via": "app::Hook"
+  },
+  {
+    "from": "app::Lifecycle.Start",
+    "to": "app/logging::Component.Start",
+    "kind": "method",
+    "file": "app/logging/logging.go",
+    "line": 32,
+    "column": 21,
+    "via": "app/logging::Component"
+  },
+  {
+    "from": "app::Lifecycle.Start",
+    "to": "app::watchSession.Start",
+    "kind": "method",
+    "file": "app/reload.go",
+    "line": 188,
+    "column": 24,
+    "via": "app::watchSession"
+  },
+  {
+    "from": "app::Lifecycle.Start",
+    "to": "authz::Refresher.Start",
+    "kind": "method",
+    "file": "authz/refresh.go",
+    "line": 53,
+    "column": 21,
+    "via": "authz::Refresher"
+  },
+  {
+    "from": "app::Lifecycle.Start",
+    "to": "examples/lifecycle#test::listener.Start",
+    "kind": "method",
+    "file": "examples/lifecycle/lifecycle_test.go",
+    "line": 26,
+    "column": 20,
+    "via": "examples/lifecycle#test::listener"
+  },
+  {
+    "from": "app::Lifecycle.Start",
+    "to": "grpcserver::Endpoint.Start",
+    "kind": "method",
+    "file": "grpcserver/server.go",
+    "line": 87,
+    "column": 20,
+    "via": "grpcserver::Endpoint"
+  },
+  {
+    "from": "app::Lifecycle.Start",
+    "to": "health::Server.Start",
+    "kind": "method",
+    "file": "health/server.go",
+    "line": 139,
+    "column": 18,
+    "via": "health::Server"
+  },
+  {
+    "from": "app::Lifecycle.Start",
+    "to": "httpserver::Endpoint.Start",
+    "kind": "method",
+    "file": "httpserver/endpoint.go",
+    "line": 74,
+    "column": 20,
+    "via": "httpserver::Endpoint"
+  },
+  {
+    "from": "app::Lifecycle.Start",
+    "to": "schedule::Scheduler.Start",
+    "kind": "method",
+    "file": "schedule/schedule.go",
+    "line": 230,
+    "column": 21,
+    "via": "schedule::Scheduler"
+  },
+  {
+    "from": "app::Lifecycle.Start",
+    "to": "telemetry::Tracing.Start",
+    "kind": "method",
+    "file": "telemetry/telemetry.go",
+    "line": 92,
+    "column": 19,
+    "via": "telemetry::Tracing"
+  },
+  {
+    "from": "app::Lifecycle.Stop",
+    "to": "app/health::Component.Stop",
+    "kind": "method",
+    "file": "app/health/health.go",
+    "line": 57,
+    "column": 21,
+    "via": "app/health::Component"
+  },
+  {
+    "from": "app::Lifecycle.Stop",
+    "to": "app/kratos::Adapter.Stop",
+    "kind": "method",
+    "file": "app/kratos/adapter.go",
+    "line": 205,
+    "column": 19,
+    "via": "app/kratos::Adapter"
+  },
+  {
+    "from": "app::Lifecycle.Stop",
+    "to": "app/kratos#test::server.Stop",
+    "kind": "method",
+    "file": "app/kratos/adapter_test.go",
+    "line": 52,
+    "column": 18,
+    "via": "app/kratos#test::server"
+  },
+  {
+    "from": "app::Lifecycle.Stop",
+    "to": "app/kratos#test::server.Stop",
+    "kind": "method",
+    "file": "app/kratos/adapter_test.go",
+    "line": 52,
+    "column": 18,
+    "via": "app/kratos#test::waitForCancel"
+  },
+  {
+    "from": "app::Lifecycle.Stop",
+    "to": "app/kratos#test::cleanupFailure.Stop",
+    "kind": "method",
+    "file": "app/kratos/adapter_test.go",
+    "line": 311,
+    "column": 25,
+    "via": "app/kratos#test::cleanupFailure"
+  },
+  {
+    "from": "app::Lifecycle.Stop",
+    "to": "app::Hook.Stop",
+    "kind": "method",
+    "file": "app/lifecycle.go",
+    "line": 35,
+    "column": 15,
+    "via": "app::Hook"
+  },
+  {
+    "from": "app::Lifecycle.Stop",
+    "to": "app/logging::Component.Stop",
+    "kind": "method",
+    "file": "app/logging/logging.go",
+    "line": 50,
+    "column": 21,
+    "via": "app/logging::Component"
+  },
+  {
+    "from": "app::Lifecycle.Stop",
+    "to": "app::watchSession.Stop",
+    "kind": "method",
+    "file": "app/reload.go",
+    "line": 201,
+    "column": 24,
+    "via": "app::watchSession"
+  },
+  {
+    "from": "app::Lifecycle.Stop",
+    "to": "authz::Refresher.Stop",
+    "kind": "method",
+    "file": "authz/refresh.go",
+    "line": 129,
+    "column": 21,
+    "via": "authz::Refresher"
+  },
+  {
+    "from": "app::Lifecycle.Stop",
+    "to": "examples/lifecycle#test::listener.Stop",
+    "kind": "method",
+    "file": "examples/lifecycle/lifecycle_test.go",
+    "line": 32,
+    "column": 20,
+    "via": "examples/lifecycle#test::listener"
+  },
+  {
+    "from": "app::Lifecycle.Stop",
+    "to": "grpcserver::Endpoint.Stop",
+    "kind": "method",
+    "file": "grpcserver/server.go",
+    "line": 182,
+    "column": 20,
+    "via": "grpcserver::Endpoint"
+  },
+  {
+    "from": "app::Lifecycle.Stop",
+    "to": "health::Server.Stop",
+    "kind": "method",
+    "file": "health/server.go",
+    "line": 184,
+    "column": 18,
+    "via": "health::Server"
+  },
+  {
+    "from": "app::Lifecycle.Stop",
+    "to": "httpserver::Endpoint.Stop",
+    "kind": "method",
+    "file": "httpserver/endpoint.go",
+    "line": 158,
+    "column": 20,
+    "via": "httpserver::Endpoint"
+  },
+  {
+    "from": "app::Lifecycle.Stop",
+    "to": "schedule::Scheduler.Stop",
+    "kind": "method",
+    "file": "schedule/schedule.go",
+    "line": 265,
+    "column": 21,
+    "via": "schedule::Scheduler"
+  },
+  {
+    "from": "app::Lifecycle.Stop",
+    "to": "telemetry::Tracing.Stop",
+    "kind": "method",
+    "file": "telemetry/telemetry.go",
+    "line": 157,
+    "column": 19,
+    "via": "telemetry::Tracing"
+  },
+  {
+    "from": "app::Options",
+    "to": "app::FlagsFunc",
+    "kind": "value",
+    "file": "app/app.go",
+    "line": 31,
+    "column": 6
+  },
+  {
+    "from": "app::Options",
+    "to": "app#test::options",
+    "kind": "pointer",
+    "file": "app/app_test.go",
+    "line": 22,
+    "column": 6
+  },
+  {
+    "from": "app::Options",
+    "to": "app/health::Component",
+    "kind": "pointer",
+    "file": "app/health/health.go",
+    "line": 16,
+    "column": 6
+  },
+  {
+    "from": "app::Options",
+    "to": "app/k8s::lifecycle",
+    "kind": "value",
+    "file": "app/k8s/command.go",
+    "line": 103,
+    "column": 6
+  },
+  {
+    "from": "app::Options",
+    "to": "app/logging::Component",
+    "kind": "pointer",
+    "file": "app/logging/logging.go",
+    "line": 17,
+    "column": 6
+  },
+  {
+    "from": "app::Options",
+    "to": "app#test::reloadOptions",
+    "kind": "pointer",
+    "file": "app/reload_test.go",
+    "line": 21,
+    "column": 6
+  },
+  {
+    "from": "app::Options",
+    "to": "app#test::taggedOptions",
+    "kind": "pointer",
+    "file": "app/review_test.go",
+    "line": 297,
+    "column": 6
+  },
+  {
+    "from": "app::Options.AddFlags",
+    "to": "app::FlagsFunc.AddFlags",
+    "kind": "method",
+    "file": "app/app.go",
+    "line": 33,
+    "column": 20,
+    "via": "app::FlagsFunc"
+  },
+  {
+    "from": "app::Options.AddFlags",
+    "to": "app#test::options.AddFlags",
+    "kind": "method",
+    "file": "app/app_test.go",
+    "line": 32,
+    "column": 19,
+    "via": "app#test::options"
+  },
+  {
+    "from": "app::Options.AddFlags",
+    "to": "app/health::Component.AddFlags",
+    "kind": "method",
+    "file": "app/health/health.go",
+    "line": 27,
+    "column": 21,
+    "via": "app/health::Component"
+  },
+  {
+    "from": "app::Options.AddFlags",
+    "to": "app/k8s::lifecycle.AddFlags",
+    "kind": "method",
+    "file": "app/k8s/command.go",
+    "line": 105,
+    "column": 20,
+    "via": "app/k8s::lifecycle"
+  },
+  {
+    "from": "app::Options.AddFlags",
+    "to": "app/logging::Component.AddFlags",
+    "kind": "method",
+    "file": "app/logging/logging.go",
+    "line": 27,
+    "column": 21,
+    "via": "app/logging::Component"
+  },
+  {
+    "from": "app::Options.AddFlags",
+    "to": "app#test::reloadOptions.AddFlags",
+    "kind": "method",
+    "file": "app/reload_test.go",
+    "line": 30,
+    "column": 25,
+    "via": "app#test::reloadOptions"
+  },
+  {
+    "from": "app::Options.AddFlags",
+    "to": "app#test::taggedOptions.AddFlags",
+    "kind": "method",
+    "file": "app/review_test.go",
+    "line": 302,
+    "column": 25,
+    "via": "app#test::taggedOptions"
+  },
+  {
+    "from": "atomicfile::temporary",
+    "to": "atomicfile::faultyFile",
+    "kind": "pointer",
+    "file": "atomicfile/atomicfile_test.go",
+    "line": 70,
+    "column": 6
+  },
+  {
+    "from": "atomicfile::temporary",
+    "to": "log::fileTarget",
+    "kind": "value",
+    "file": "log/output.go",
+    "line": 86,
+    "column": 6
+  },
+  {
+    "from": "atomicfile::temporary.Chmod",
+    "to": "atomicfile::faultyFile.Chmod",
+    "kind": "method",
+    "file": "atomicfile/atomicfile_test.go",
+    "line": 86,
+    "column": 22,
+    "via": "atomicfile::faultyFile"
+  },
+  {
+    "from": "atomicfile::temporary.Chmod",
+    "to": "external:os::File.Chmod",
+    "kind": "method",
+    "file": "log/output.go",
+    "line": 86,
+    "column": 6,
+    "via": "log::fileTarget"
+  },
+  {
+    "from": "atomicfile::temporary.Name",
+    "to": "external:os::File.Name",
+    "kind": "method",
+    "file": "atomicfile/atomicfile_test.go",
+    "line": 70,
+    "column": 6,
+    "via": "atomicfile::faultyFile"
+  },
+  {
+    "from": "atomicfile::temporary.Name",
+    "to": "external:os::File.Name",
+    "kind": "method",
+    "file": "log/output.go",
+    "line": 86,
+    "column": 6,
+    "via": "log::fileTarget"
+  },
+  {
+    "from": "atomicfile::temporary.Sync",
+    "to": "atomicfile::faultyFile.Sync",
+    "kind": "method",
+    "file": "atomicfile/atomicfile_test.go",
+    "line": 92,
+    "column": 22,
+    "via": "atomicfile::faultyFile"
+  },
+  {
+    "from": "atomicfile::temporary.Sync",
+    "to": "log::fileTarget.Sync",
+    "kind": "method",
+    "file": "log/output.go",
+    "line": 88,
+    "column": 21,
+    "via": "log::fileTarget"
+  },
+  {
+    "from": "authn/redis::Client",
+    "to": "authn/redis::failing",
+    "kind": "value",
+    "file": "authn/redis/redis_test.go",
+    "line": 30,
+    "column": 6
+  },
+  {
+    "from": "authn/redis::Client",
+    "to": "authn/redis::hiddenQueue",
+    "kind": "value",
+    "file": "authn/redis/redis_test.go",
+    "line": 126,
+    "column": 6
+  },
+  {
+    "from": "authn/redis::Client",
+    "to": "authn/redis::acknowledged",
+    "kind": "value",
+    "file": "authn/redis/redis_test.go",
+    "line": 156,
+    "column": 6
+  },
+  {
+    "from": "authn/redis::Client.Eval",
+    "to": "authn/redis::Client.Eval",
+    "kind": "method",
+    "file": "authn/redis/redis.go",
+    "line": 23,
+    "column": 2,
+    "via": "authn/redis::hiddenQueue"
+  },
+  {
+    "from": "authn/redis::Client.Eval",
+    "to": "authn/redis::failing.Eval",
+    "kind": "method",
+    "file": "authn/redis/redis_test.go",
+    "line": 35,
+    "column": 16,
+    "via": "authn/redis::failing"
+  },
+  {
+    "from": "authn/redis::Client.Eval",
+    "to": "authn/redis::acknowledged.Eval",
+    "kind": "method",
+    "file": "authn/redis/redis_test.go",
+    "line": 161,
+    "column": 23,
+    "via": "authn/redis::acknowledged"
+  },
+  {
+    "from": "authn/redis::Client.Get",
+    "to": "authn/redis::Client.Get",
+    "kind": "method",
+    "file": "authn/redis/redis.go",
+    "line": 22,
+    "column": 2,
+    "via": "authn/redis::hiddenQueue"
+  },
+  {
+    "from": "authn/redis::Client.Get",
+    "to": "authn/redis::failing.Get",
+    "kind": "method",
+    "file": "authn/redis/redis_test.go",
+    "line": 32,
+    "column": 16,
+    "via": "authn/redis::acknowledged"
+  },
+  {
+    "from": "authn/redis::Client.Get",
+    "to": "authn/redis::failing.Get",
+    "kind": "method",
+    "file": "authn/redis/redis_test.go",
+    "line": 32,
+    "column": 16,
+    "via": "authn/redis::failing"
+  },
+  {
+    "from": "authn::Revocations",
+    "to": "authn/jwt::failedStore",
+    "kind": "value",
+    "file": "authn/jwt/jwt_test.go",
+    "line": 128,
+    "column": 6
+  },
+  {
+    "from": "authn::Revocations",
+    "to": "authn::MemoryRevocations",
+    "kind": "pointer",
+    "file": "authn/memory.go",
+    "line": 16,
+    "column": 6
+  },
+  {
+    "from": "authn::Revocations",
+    "to": "authn/redis::Store",
+    "kind": "pointer",
+    "file": "authn/redis/redis.go",
+    "line": 27,
+    "column": 6
+  },
+  {
+    "from": "authn::Revocations.Revoke",
+    "to": "authn/jwt::failedStore.Revoke",
+    "kind": "method",
+    "file": "authn/jwt/jwt_test.go",
+    "line": 133,
+    "column": 22,
+    "via": "authn/jwt::failedStore"
+  },
+  {
+    "from": "authn::Revocations.Revoke",
+    "to": "authn::MemoryRevocations.Revoke",
+    "kind": "method",
+    "file": "authn/memory.go",
+    "line": 65,
+    "column": 29,
+    "via": "authn::MemoryRevocations"
+  },
+  {
+    "from": "authn::Revocations.Revoke",
+    "to": "authn/redis::Store.Revoke",
+    "kind": "method",
+    "file": "authn/redis/redis.go",
+    "line": 97,
+    "column": 17,
+    "via": "authn/redis::Store"
+  },
+  {
+    "from": "authn::Revocations.Revoked",
+    "to": "authn/jwt::failedStore.Revoked",
+    "kind": "method",
+    "file": "authn/jwt/jwt_test.go",
+    "line": 130,
+    "column": 22,
+    "via": "authn/jwt::failedStore"
+  },
+  {
+    "from": "authn::Revocations.Revoked",
+    "to": "authn::MemoryRevocations.Revoked",
+    "kind": "method",
+    "file": "authn/memory.go",
+    "line": 36,
+    "column": 29,
+    "via": "authn::MemoryRevocations"
+  },
+  {
+    "from": "authn::Revocations.Revoked",
+    "to": "authn/redis::Store.Revoked",
+    "kind": "method",
+    "file": "authn/redis/redis.go",
+    "line": 59,
+    "column": 17,
+    "via": "authn/redis::Store"
+  },
+  {
+    "from": "authn::Verifier",
+    "to": "authn/jwt::Verifier",
+    "kind": "pointer",
+    "file": "authn/jwt/jwt.go",
+    "line": 57,
+    "column": 6
+  },
+  {
+    "from": "authn::Verifier.Verify",
+    "to": "authn/jwt::Verifier.Verify",
+    "kind": "method",
+    "file": "authn/jwt/jwt.go",
+    "line": 180,
+    "column": 20,
+    "via": "authn/jwt::Verifier"
+  },
+  {
+    "from": "authz::Evaluator",
+    "to": "authz::Engine",
+    "kind": "pointer",
+    "file": "authz/authz.go",
+    "line": 81,
+    "column": 6
+  },
+  {
+    "from": "authz::Evaluator",
+    "to": "authz::Refresher",
+    "kind": "pointer",
+    "file": "authz/refresh.go",
+    "line": 32,
+    "column": 6
+  },
+  {
+    "from": "authz::Evaluator.Decide",
+    "to": "authz::Engine.Decide",
+    "kind": "method",
+    "file": "authz/authz.go",
+    "line": 173,
+    "column": 18,
+    "via": "authz::Engine"
+  },
+  {
+    "from": "authz::Evaluator.Decide",
+    "to": "authz::Refresher.Decide",
+    "kind": "method",
+    "file": "authz/refresh.go",
+    "line": 160,
+    "column": 21,
+    "via": "authz::Refresher"
+  },
+  {
+    "from": "distlock::Backend",
+    "to": "distlock#test::mock",
+    "kind": "pointer",
+    "file": "distlock/lease_test.go",
+    "line": 17,
+    "column": 6
+  },
+  {
+    "from": "distlock::Backend",
+    "to": "distlock#test::delayed",
+    "kind": "pointer",
+    "file": "distlock/lease_test.go",
+    "line": 173,
+    "column": 6
+  },
+  {
+    "from": "distlock::Backend",
+    "to": "distlock/redis::Backend",
+    "kind": "pointer",
+    "file": "distlock/redis/redis.go",
+    "line": 15,
+    "column": 6
+  },
+  {
+    "from": "distlock::Backend",
+    "to": "distlock/sql::binding",
+    "kind": "pointer",
+    "file": "distlock/sql/guard.go",
+    "line": 18,
+    "column": 6
+  },
+  {
+    "from": "distlock::Backend",
+    "to": "distlock/sql::Backend",
+    "kind": "pointer",
+    "file": "distlock/sql/sql.go",
+    "line": 23,
+    "column": 6
+  },
+  {
+    "from": "distlock::Backend.Claim",
+    "to": "distlock#test::mock.Claim",
+    "kind": "method",
+    "file": "distlock/lease_test.go",
+    "line": 24,
+    "column": 16,
+    "via": "distlock#test::mock"
+  },
+  {
+    "from": "distlock::Backend.Claim",
+    "to": "distlock#test::delayed.Claim",
+    "kind": "method",
+    "file": "distlock/lease_test.go",
+    "line": 175,
+    "column": 17,
+    "via": "distlock#test::delayed"
+  },
+  {
+    "from": "distlock::Backend.Claim",
+    "to": "distlock/redis::Backend.Claim",
+    "kind": "method",
+    "file": "distlock/redis/redis.go",
+    "line": 30,
+    "column": 19,
+    "via": "distlock/redis::Backend"
+  },
+  {
+    "from": "distlock::Backend.Claim",
+    "to": "distlock/sql::binding.Claim",
+    "kind": "method",
+    "file": "distlock/sql/guard.go",
+    "line": 23,
+    "column": 19,
+    "via": "distlock/sql::binding"
+  },
+  {
+    "from": "distlock::Backend.Claim",
+    "to": "distlock/sql::Backend.Claim",
+    "kind": "method",
+    "file": "distlock/sql/sql.go",
+    "line": 71,
+    "column": 19,
+    "via": "distlock/sql::Backend"
+  },
+  {
+    "from": "distlock::Backend.Drop",
+    "to": "distlock#test::mock.Drop",
+    "kind": "method",
+    "file": "distlock/lease_test.go",
+    "line": 34,
+    "column": 16,
+    "via": "distlock#test::delayed"
+  },
+  {
+    "from": "distlock::Backend.Drop",
+    "to": "distlock#test::mock.Drop",
+    "kind": "method",
+    "file": "distlock/lease_test.go",
+    "line": 34,
+    "column": 16,
+    "via": "distlock#test::mock"
+  },
+  {
+    "from": "distlock::Backend.Drop",
+    "to": "distlock/redis::Backend.Drop",
+    "kind": "method",
+    "file": "distlock/redis/redis.go",
+    "line": 55,
+    "column": 19,
+    "via": "distlock/redis::Backend"
+  },
+  {
+    "from": "distlock::Backend.Drop",
+    "to": "distlock/sql::Backend.Drop",
+    "kind": "method",
+    "file": "distlock/sql/sql.go",
+    "line": 87,
+    "column": 19,
+    "via": "distlock/sql::Backend"
+  },
+  {
+    "from": "distlock::Backend.Drop",
+    "to": "distlock/sql::Backend.Drop",
+    "kind": "method",
+    "file": "distlock/sql/sql.go",
+    "line": 87,
+    "column": 19,
+    "via": "distlock/sql::binding"
+  },
+  {
+    "from": "distlock::Backend.Renew",
+    "to": "distlock#test::mock.Renew",
+    "kind": "method",
+    "file": "distlock/lease_test.go",
+    "line": 27,
+    "column": 16,
+    "via": "distlock#test::delayed"
+  },
+  {
+    "from": "distlock::Backend.Renew",
+    "to": "distlock#test::mock.Renew",
+    "kind": "method",
+    "file": "distlock/lease_test.go",
+    "line": 27,
+    "column": 16,
+    "via": "distlock#test::mock"
+  },
+  {
+    "from": "distlock::Backend.Renew",
+    "to": "distlock/redis::Backend.Renew",
+    "kind": "method",
+    "file": "distlock/redis/redis.go",
+    "line": 46,
+    "column": 19,
+    "via": "distlock/redis::Backend"
+  },
+  {
+    "from": "distlock::Backend.Renew",
+    "to": "distlock/sql::Backend.Renew",
+    "kind": "method",
+    "file": "distlock/sql/sql.go",
+    "line": 79,
+    "column": 19,
+    "via": "distlock/sql::Backend"
+  },
+  {
+    "from": "distlock::Backend.Renew",
+    "to": "distlock/sql::Backend.Renew",
+    "kind": "method",
+    "file": "distlock/sql/sql.go",
+    "line": 79,
+    "column": 19,
+    "via": "distlock/sql::binding"
+  },
+  {
+    "from": "external:io::Closer.Close",
+    "to": "atomicfile::faultyFile.Close",
+    "kind": "method",
+    "file": "atomicfile/atomicfile_test.go",
+    "line": 98,
+    "column": 22,
+    "via": "atomicfile::faultyFile"
+  },
+  {
+    "from": "external:io::Closer.Close",
+    "to": "external:os::File.Close",
+    "kind": "method",
+    "file": "log/output.go",
+    "line": 86,
+    "column": 6,
+    "via": "log::fileTarget"
+  },
+  {
+    "from": "external:io::Writer.Write",
+    "to": "atomicfile::faultyFile.Write",
+    "kind": "method",
+    "file": "atomicfile/atomicfile_test.go",
+    "line": 77,
+    "column": 22,
+    "via": "atomicfile::faultyFile"
+  },
+  {
+    "from": "external:io::Writer.Write",
+    "to": "external:os::File.Write",
+    "kind": "method",
+    "file": "log/output.go",
+    "line": 86,
+    "column": 6,
+    "via": "log::fileTarget"
+  },
+  {
+    "from": "log::CodedError",
+    "to": "errorsx::Error",
+    "kind": "pointer",
+    "file": "errorsx/errors.go",
+    "line": 59,
+    "column": 6
+  },
+  {
+    "from": "log::CodedError",
+    "to": "log#test::coded",
+    "kind": "value",
+    "file": "log/features_test.go",
+    "line": 106,
+    "column": 6
+  },
+  {
+    "from": "log::CodedError",
+    "to": "log#test::nilCode",
+    "kind": "pointer",
+    "file": "log/review_test.go",
+    "line": 50,
+    "column": 6
+  },
+  {
+    "from": "log::CodedError.LogCode",
+    "to": "errorsx::Error.LogCode",
+    "kind": "method",
+    "file": "errorsx/errors.go",
+    "line": 114,
+    "column": 17,
+    "via": "errorsx::Error"
+  },
+  {
+    "from": "log::CodedError.LogCode",
+    "to": "log#test::coded.LogCode",
+    "kind": "method",
+    "file": "log/features_test.go",
+    "line": 109,
+    "column": 14,
+    "via": "log#test::coded"
+  },
+  {
+    "from": "log::CodedError.LogCode",
+    "to": "log#test::nilCode.LogCode",
+    "kind": "method",
+    "file": "log/review_test.go",
+    "line": 53,
+    "column": 19,
+    "via": "log#test::nilCode"
+  }
+]

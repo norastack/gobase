@@ -1,0 +1,22 @@
+apiVersion: invar.dev/v1alpha1
+kind: ConventionCard
+metadata:
+  name: gobase/app
+  title: gobase 应用入口与资源归属
+  language: go
+  summary: 校验配置后按依赖顺序启动，先撤流再逆序释放。
+spec:
+  triggers:
+    imports:
+      - github.com/norastack/gobase/app
+      - github.com/norastack/gobase/app/health
+      - github.com/norastack/gobase/app/logging
+  rules:
+    - {id: GOBASE-APP-01, level: recommended, summary: 选项注册、补全与校验不打开资源。每次执行重新创建命令。}
+    - {id: GOBASE-APP-02, level: recommended, summary: Start 失败自行清理部分资源。成功后交由应用统一排空并逆序停止。}
+    - {id: GOBASE-APP-03, level: recommended, summary: 业务回调返回错误。仅进程入口报告错误并映射退出码。}
+  playbooks:
+    - id: lifecycle
+      title: 选择命令模式和验证停机
+      whenToRead: 接入命令、日志、探针或新增长连接时
+      file: playbooks/lifecycle.md

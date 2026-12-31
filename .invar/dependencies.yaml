@@ -1,0 +1,4 @@
+apiVersion: invar.dev/v1alpha1
+kind: Dependencies
+spec:
+  dependencies: []

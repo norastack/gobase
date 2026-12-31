@@ -1,0 +1,139 @@
+apiVersion: invar.dev/v1alpha1
+kind: ArchitectureMap
+metadata: {name: gobase}
+spec:
+  globalInvariants:
+    noDependencyCycles: true
+    requireFullUnitOwnership: true
+    requireDirectDepRegistry: true
+    claimedPaths: ["internal/ctxcheck", "examples/**"]
+    publicUnits:
+      paths:
+        - app
+        - app/health
+        - app/k8s
+        - app/kratos
+        - app/logging
+        - atomicfile
+        - authn
+        - authn/jwt
+        - authn/redis
+        - authz
+        - cli
+        - consulclient
+        - distlock
+        - distlock/redis
+        - distlock/sql
+        - errorsx
+        - errorsx/grpcerror
+        - errorsx/httperror
+        - etcdclient
+        - filex
+        - grpcgateway
+        - grpcserver
+        - health
+        - httpapi
+        - httpclient
+        - httpserver
+        - i18n
+        - id
+        - kafkaclient
+        - log
+        - log/gorm
+        - log/klog
+        - log/kratos
+        - log/logr
+        - log/otel
+        - log/pflag
+        - log/store
+        - metrics
+        - mongoclient
+        - netx
+        - pagination
+        - ptr
+        - redisclient
+        - retry
+        - schedule
+        - semver
+        - sqlpool
+        - sqlpool/mysql
+        - sqlpool/postgres
+        - store
+        - store/gorm
+        - stringsx
+        - structx
+        - telemetry
+        - telemetry/otlpgrpc
+        - validation
+        - version
+      forbidImports: ["cmd/**", "examples/**"]
+  externalDependencies:
+    confined:
+      - id: BASE-NO-PRODUCT
+        packages:
+          - "github.com/norastack/{controlplane,invar,noraflow,nora,agent,console,gpu-fleet,model-gateway,inference-runtime,training-operator,goutils}/**"
+          - "github.com/LiangNing7/{nora,goutils,kai,nexorax}/**"
+          - "k8s.io/{kubernetes,apiserver,client-go}/**"
+        allowIn: []
+        remediation: 注入窄接口，将产品策略和控制面装配留在消费项目。
+      - id: BASE-K8S
+        packages: ["k8s.io/**"]
+        allowIn: ["app/k8s", "log/klog"]
+      - id: BASE-ORM
+        packages: ["gorm.io/**"]
+        allowIn: ["store/gorm", "log/gorm"]
+      - id: BASE-MYSQL
+        packages: ["github.com/go-sql-driver/mysql/**"]
+        allowIn: ["sqlpool/mysql"]
+      - id: BASE-POSTGRES
+        packages: ["github.com/jackc/pgx/**"]
+        allowIn: ["sqlpool/postgres"]
+      - id: BASE-REDIS
+        packages: ["github.com/redis/go-redis/**"]
+        allowIn: ["redisclient", "distlock/redis", "authn/redis"]
+      - id: BASE-KAFKA
+        packages: ["github.com/segmentio/kafka-go/**"]
+        allowIn: ["kafkaclient"]
+      - id: BASE-MONGO
+        packages: ["go.mongodb.org/mongo-driver/**"]
+        allowIn: ["mongoclient"]
+      - id: BASE-ETCD
+        packages: ["go.etcd.io/etcd/**"]
+        allowIn: ["etcdclient"]
+      - id: BASE-CONSUL
+        packages: ["github.com/hashicorp/consul/**"]
+        allowIn: ["consulclient"]
+      - id: BASE-OBSERVABILITY
+        packages: ["go.opentelemetry.io/**"]
+        allowIn: ["telemetry", "telemetry/otlpgrpc", "log/otel"]
+      - id: BASE-PROMETHEUS
+        packages: ["github.com/prometheus/**"]
+        allowIn: ["metrics"]
+      - id: BASE-APP-CONFIG
+        packages: ["github.com/fsnotify/fsnotify", "github.com/spf13/viper", "github.com/go-viper/mapstructure/v2", "github.com/pelletier/go-toml/v2", "go.yaml.in/yaml/v3"]
+        allowIn: ["app"]
+      - id: BASE-KRATOS
+        packages: ["github.com/go-kratos/kratos/v2/**"]
+        allowIn: ["app/kratos", "log/kratos", "etcdclient", "consulclient"]
+      - id: BASE-JWT
+        packages: ["github.com/golang-jwt/jwt/v5/**"]
+        allowIn: ["authn/jwt"]
+      - id: BASE-CRON
+        packages: ["github.com/robfig/cron/v3/**"]
+        allowIn: ["schedule"]
+      - id: BASE-RPC
+        packages: ["google.golang.org/grpc/**", "google.golang.org/protobuf/**", "google.golang.org/genproto/googleapis/rpc/**"]
+        allowIn: ["grpcserver", "grpcgateway", "errorsx/grpcerror", "telemetry/otlpgrpc"]
+      - id: BASE-GATEWAY
+        packages: ["github.com/grpc-ecosystem/grpc-gateway/v2/**"]
+        allowIn: ["grpcgateway"]
+      - id: BASE-ZAP
+        packages: ["go.uber.org/zap/**"]
+        allowIn: ["log", "log/**", "etcdclient"]
+    foundationalAllowlist:
+      - github.com/felixge/httpsnoop
+      - github.com/go-logr/logr
+      - github.com/google/uuid
+      - github.com/spf13/cobra
+      - github.com/spf13/pflag
+      - golang.org/x/mod

@@ -1,0 +1,69 @@
+{{- $daemon := eq .variant "daemon-two-phase" -}}
+package main
+
+import (
+	"context"
+	"errors"
+{{- if $daemon }}
+
+	"github.com/norastack/gobase/app/health"
+	"github.com/norastack/gobase/app/logging"
+	"github.com/spf13/pflag"
+{{- else }}
+	"fmt"
+	"io"
+	"strings"
+
+	"github.com/spf13/pflag"
+{{- end }}
+)
+
+{{ if $daemon -}}
+type work struct {
+	logs   *logging.Component
+	probes *health.Component
+}
+
+func (w *work) AddFlags(fs *pflag.FlagSet) {
+	w.logs.AddFlags(fs)
+	w.probes.AddFlags(fs)
+}
+
+func (w *work) Validate() error {
+	return errors.Join(w.logs.Validate(), w.probes.Validate())
+}
+
+// Start 返回成功后入口才会发布就绪状态。失败时自行回收部分资源。
+func (w *work) Start(ctx context.Context) error {
+	w.logs.Logger().Info("starting {{ .binary }}")
+	return ctx.Err()
+}
+
+// Stop 使用独立的关闭上下文。需要撤流时另行实现非阻塞的 Drain。
+func (w *work) Stop(ctx context.Context) error {
+	return nil
+}
+{{- else -}}
+type work struct {
+	message string
+}
+
+func (w *work) AddFlags(fs *pflag.FlagSet) {
+	fs.StringVar(&w.message, "message", "ok", "message to print")
+}
+
+func (w *work) Validate() error {
+	if strings.TrimSpace(w.message) == "" {
+		return errors.New("message is required")
+	}
+	return nil
+}
+
+func (w *work) Execute(ctx context.Context, out io.Writer) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	_, err := fmt.Fprintln(out, w.message)
+	return err
+}
+{{- end }}

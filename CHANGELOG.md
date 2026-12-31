@@ -1,5 +1,12 @@
 # 变更记录
 
+## [v0.4.0](https://github.com/norastack/gobase/releases/tag/v0.4.0) · 2026-12-31
+
+- 新增 [Invar 提供方](invar/README.md)。消费项目可随 Go 模块锁定 `gobase/cmd-app` 模板和 `gobase/app` 生命周期规范卡，按需生成常驻服务或一次性命令。
+- 新增[工程规范](CONTRIBUTING.md#invar-工程规范)与[代码地图](docs/codemap/README.md)，覆盖包边界、直接依赖、SDK 使用范围和功能验证。独立模块测试检查生成保护、端口冲突、就绪、信号退出及资源释放。
+- 57 个 Go 包的 API、运行时实现、依赖和支持层级均未改变。最低 Go 版本仍为 1.26。仅使用 Go 包的项目无需接入 Invar。
+- 回退至 v0.3.0 时一并恢复消费方的模块依赖、规范声明和锁。v0.3.0 标签未包含提供方目录。
+
 ## [v0.3.0](https://github.com/norastack/gobase/releases/tag/v0.3.0) · 2026-12-31
 
 新增 43 个可导入包。原有 14 个包的公开 API 保持兼容。新增包的预览和实验范围见[稳定性表](docs/stability.md)。

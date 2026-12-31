@@ -1,15 +1,15 @@
 # gobase
 
-[English](README.en.md) · [包稳定性](docs/stability.md) · [维护与审查](docs/governance.md) · [评审修复与验收](docs/goutils/remediation.md)
+[Invar 接入模板](invar/README.md) · [代码地图](docs/codemap/README.md) · [English](README.en.md) · [包稳定性](docs/stability.md) · [维护与审查](docs/governance.md) · [评审修复与验收](docs/goutils/remediation.md)
 
 [NoraStack](https://github.com/norastack/norastack) 各 Go 项目按需引入的公共基础库。它集中解决多个服务都会遇到的运行时问题，例如如何判断服务还能不能接单、数据库连接失败时谁来释放资源。
 
-**当前版本 · [v0.3.0](https://github.com/norastack/gobase/releases/tag/v0.3.0)**　Go 模块为 `github.com/norastack/gobase`，最低 Go 版本为 1.26。提供 57 个可独立导入的包，覆盖应用启动、日志、服务通信、身份与授权、数据访问、可观测性和后台任务。
+**当前版本 · [v0.4.0](https://github.com/norastack/gobase/releases/tag/v0.4.0)**　Go 模块为 `github.com/norastack/gobase`，最低 Go 版本为 1.26。提供 57 个可独立导入的包，覆盖应用启动、日志、服务通信、身份与授权、数据访问、可观测性和后台任务。
 
-v0.3.0 新增 43 个包。采用前请查看[包稳定性](docs/stability.md)和[GoUtils 迁移指南](docs/goutils/migration.md)。配置仓库读取权限并将 `github.com/norastack/*` 加入 `GOPRIVATE` 后，按需安装。
+v0.4.0 新增 [Invar 应用模板和规范卡](invar/README.md)，支持生成常驻服务和一次性命令。Go 运行时代码和依赖与 v0.3.0 一致。采用前请查看[包稳定性](docs/stability.md)和[GoUtils 迁移指南](docs/goutils/migration.md)。配置仓库读取权限并将 `github.com/norastack/*` 加入 `GOPRIVATE` 后，按需安装。
 
 ```bash
-go get github.com/norastack/gobase/app@v0.3.0 github.com/norastack/gobase/health@v0.3.0 github.com/norastack/gobase/log@v0.3.0
+go get github.com/norastack/gobase/app@v0.4.0 github.com/norastack/gobase/health@v0.4.0 github.com/norastack/gobase/log@v0.4.0
 ```
 
 [日志字段](log/schema.md) · [兼容范围](docs/compatibility.md) · [贡献指南](CONTRIBUTING.md) · [版本与发布](docs/release.md) · [变更记录](CHANGELOG.md) · [安全报告](SECURITY.md) · [MIT](LICENSE)

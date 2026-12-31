@@ -1,16 +1,18 @@
 # gobase
 
-[中文](README.md) · [API stability](docs/stability.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT](LICENSE)
+[Invar templates](invar/README.md) · [Code map](docs/codemap/README.md) · [中文](README.md) · [API stability](docs/stability.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT](LICENSE)
 
 Go libraries for command-line tools and long-running services. Import the packages you need. The Go language baseline is 1.26. Use a patched toolchain. Repository access is currently required.
 
-## Run a small program with v0.3.0
+The v0.4.0 module includes optional Invar templates for services and one-shot commands. Go packages and dependencies are unchanged from v0.3.0.
+
+## Run a small program with v0.4.0
 
 In a new directory with repository access configured, install the released health package.
 
 ```bash
 go mod init example.org/healthcheck
-go get github.com/norastack/gobase/health@v0.3.0
+go get github.com/norastack/gobase/health@v0.4.0
 ```
 
 Save this as `main.go` and run `go run .`. The example uses an in-memory HTTP recorder and opens no ports.

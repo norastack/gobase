@@ -1,0 +1,36 @@
+apiVersion: invar.dev/v1alpha1
+kind: FeatureMap
+metadata: {name: gobase}
+spec:
+  features:
+    - id: GOBASE-PUBLIC
+      title: 核对公开包稳定性和发布约定
+      owners: ["**/*.go", "go.mod", "go.sum", "docs/stability.md", "scripts/policy.py", ".github/rulesets/**", ".invar/**"]
+      verifiers:
+        - profile: task
+          command: ["python3", "-B", "scripts/policy.py"]
+    - id: GOBASE-PROVIDER
+      title: 从独立模块生成并运行常驻服务与一次性命令
+      owners: ["invar/**", "scripts/check_invar.py", "app/**", "health/**", "log/**", "version/**", "go.mod", "go.sum", ".invar/features.yaml"]
+      verifiers:
+        - profile: task
+          command: ["python3", "-B", "scripts/check_invar.py"]
+          timeout: 2m
+    - id: GOBASE-SERVICE
+      title: 验证权限撤销、注册失败回滚及服务排空
+      owners: ["examples/**", "app/**", "authn/**", "authz/**", "health/**", "httpapi/**", "metrics/**", "errorsx/**", "internal/**"]
+      verifiers:
+        - profile: task
+          command: ["go", "test", "-mod=readonly", "-race", "-count=1", "./examples/..."]
+    - id: GOBASE-DATA
+      title: 数据访问、租户隔离和租约释放
+      owners: ["store/**", "pagination/**", "sqlpool/**", "distlock/**", "redisclient/**", "internal/ctxcheck/**"]
+      verifiers:
+        - profile: task
+          command: ["go", "test", "-mod=readonly", "-count=1", "./store/...", "./sqlpool/...", "./distlock/..."]
+    - id: GOBASE-TRANSPORT
+      title: 核对协议错误、就绪和连接所有权
+      owners: ["grpcgateway/**", "grpcserver/**", "httpserver/**", "httpclient/**", "httpapi/**", "netx/**", "errorsx/**", "validation/**"]
+      verifiers:
+        - profile: task
+          command: ["go", "test", "-mod=readonly", "-count=1", "./grpcgateway", "./grpcserver", "./httpserver", "./httpclient", "./httpapi"]

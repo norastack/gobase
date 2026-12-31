@@ -1,0 +1,71 @@
+{{- $daemon := eq .variant "daemon-two-phase" -}}
+package main
+
+import (
+{{- if $daemon }}
+	"errors"
+{{- end }}
+	"fmt"
+	"os"
+
+	"github.com/norastack/gobase/app"
+{{- if $daemon }}
+	"github.com/norastack/gobase/app/health"
+	"github.com/norastack/gobase/app/logging"
+{{- end }}
+	"github.com/spf13/cobra"
+)
+
+func newCommand() (*cobra.Command, error) {
+{{- if $daemon }}
+	logs := logging.New("{{ .binary }}")
+	probes := health.New()
+	w := &work{logs: logs, probes: probes}
+{{- else }}
+	w := &work{}
+{{- end }}
+	return app.New(app.Config{
+{{- if $daemon }}
+		Use:       "{{ .binary }}",
+		Options:   w,
+		Lifecycle: []app.Lifecycle{logs, probes, w},
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			server := probes.Server()
+			server.SetReady(true)
+			if _, err := fmt.Fprintln(cmd.OutOrStdout(), server.Addr()); err != nil {
+				return err
+			}
+			select {
+			case <-cmd.Context().Done():
+				return nil
+			case <-server.Done():
+				if err := server.Err(); err != nil {
+					return err
+				}
+				return errors.New("probe listener exited")
+			}
+		},
+{{- else }}
+		Use:     "{{ .binary }}",
+		Options: w,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return w.Execute(cmd.Context(), cmd.OutOrStdout())
+		},
+{{- end }}
+	})
+}
+
+func run() error {
+	cmd, err := newCommand()
+	if err != nil {
+		return err
+	}
+	return app.Run(cmd)
+}
+
+func main() {
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(app.ExitCode(err))
+	}
+}

@@ -1,0 +1,48 @@
+apiVersion: invar.dev/v1alpha1
+kind: PatternPack
+metadata:
+  name: gobase/cmd-app
+  version: 1.0.0
+  languages: [go]
+  summary: 使用 gobase/app 创建带独立探针的服务或可测试的一次性命令。
+  cardFile: card.md
+spec:
+  decisionContract:
+    summary: 需要接收流量并等待信号时选择常驻服务，执行后退出时选择一次性命令。
+    selectionTable:
+      - {condition: 长期运行并管理资源, variant: daemon-two-phase}
+      - {condition: 输出一次结果后退出, variant: oneshot-command}
+  scaffold:
+    defaultVariant: daemon-two-phase
+    variants:
+      - name: daemon-two-phase
+        summary: 校验后启动日志、探针和业务组件，收到信号时撤流并逆序停止。
+        requiresExternalModules: true
+      - name: oneshot-command
+        summary: 校验后执行一次业务回调，分离结果流与错误流。
+        requiresExternalModules: true
+    params:
+      binary:
+        type: string
+        pattern: "[a-z][a-z0-9-]{0,62}"
+        required: true
+    outputs:
+      - {template: templates/main.go.tmpl, to: "cmd/${binary}/main.go", role: wiring, skipIfExists: true}
+      - {template: templates/work.go.tmpl, to: "cmd/${binary}/work.go", role: slot}
+      - {template: templates/main_test.go.tmpl, to: "cmd/${binary}/main_test.go", role: slot}
+    editableSlots:
+      - id: GOBASE-WORK
+        path: "cmd/${binary}/work.go"
+        symbols: [work]
+        instruction: 在 work 中注册和校验选项，接入业务组件或实现一次性操作。
+      - id: GOBASE-TEST
+        path: "cmd/${binary}/main_test.go"
+        symbols: [TestCommand]
+        instruction: 维护命令的行为测试并补充业务失败场景。
+    protectedPlumbing:
+      paths: ["cmd/${binary}/main.go"]
+      policy: 保留信号处理、退出码、就绪与资源释放顺序。
+    wiringContract:
+      steps:
+        - 先预览并检查目标目录是否为空。已存在的文件需要人工合并。
+        - 执行 go mod tidy，复核依赖锁，再执行命令包的测试。

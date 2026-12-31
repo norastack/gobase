@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "invar.dev/v1alpha1",
+  "generatedAt": "2026-12-31T05:42:23Z",
+  "entries": [
+    {
+      "ruleId": "INV-NO-ESCAPE-HATCH",
+      "path": "httpserver/tls.go",
+      "fingerprint": "sha256:9e9ab9151557d32dab2403f1fb46db61"
+    }
+  ]
+}

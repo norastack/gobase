@@ -1,0 +1,30 @@
+apiVersion: invar.dev/v1alpha1
+kind: PolicyBundle
+metadata:
+  name: gobase-go-core
+spec:
+  rules:
+    - id: INV-GO-NO-PANIC
+      title: Forbid panic/os.Exit/log.Fatal outside composition roots
+      severity: error
+      status: active
+      phase: per-edit
+      analyzer: go.no-panic
+      match:
+        paths: ["**/*.go"]
+        # pflag 转抛未知异常，日志包保留初始化及空指针保护。
+        excludePaths: ["**/*_test.go", "app/flags.go", "log/global.go", "log/klog/klog.go"]
+      rationale: Library and service layers must return structured errors instead of crashing the process.
+      remediation: Return a wrapped error up to the caller or composition root.
+
+    - id: INV-GO-ERR-WRAP
+      title: Require %w when wrapping error values in fmt.Errorf
+      severity: error
+      status: active
+      phase: per-edit
+      analyzer: go.error-wrap
+      match:
+        paths: ["**/*.go"]
+        excludePaths: ["**/*_test.go"]
+      rationale: Using %v or %s erases error chains needed by errors.Is and errors.As.
+      remediation: Replace %v with %w in fmt.Errorf when passing an error value.

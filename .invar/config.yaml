@@ -1,0 +1,38 @@
+apiVersion: invar.dev/v1alpha1
+kind: Config
+metadata:
+  project: gobase
+spec:
+  drivers:
+    - language: go
+      include: ["./..."]
+  governance:
+    trustedBaseRef: HEAD
+    lockPolicyByDefault: false
+    forbidInlineSuppressions: true
+    failOnWarn: false
+    maxAutoRepairRounds: 3
+  profiles:
+    pre-write:
+      timeout: 500ms
+      phase: pre-write
+      analyzers: [arch.unclaimed, archetype.forbid-files, policy.lock]
+    edit:
+      timeout: 5s
+      phase: per-edit
+      analyzers: [arch.*, suppression.*, go.*]
+    fast:
+      timeout: 15s
+      phase: completion
+      analyzers: [arch.*, archetype.*, suppression.*, go.*]
+    task:
+      timeout: 3m
+      phase: completion
+      analyzers: ["@fast"]
+      verifiers: [codegen.verify, go.build-affected, go.test-affected, feature.affected-fast]
+    ci:
+      timeout: 15m
+      scope: full
+      phase: completion
+      analyzers: ["@fast"]
+      verifiers: [codegen.verify, go.build-all, go.test-race, feature.affected-ci]

@@ -1,0 +1,11 @@
+apiVersion: invar.dev/v1alpha1
+kind: Dependencies
+spec:
+  dependencies:
+    - name: gobase
+      module: github.com/norastack/gobase
+      source: github.com/norastack/gobase
+      path: invar
+      version: auto
+      packs: [gobase/cmd-app]
+      conventions: [gobase/app]

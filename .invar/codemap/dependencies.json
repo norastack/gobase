@@ -1,0 +1,491 @@
+{
+  "app": {
+    "imports": [
+      "version"
+    ],
+    "importedBy": [
+      "app/k8s"
+    ],
+    "tests": [
+      "app/app_test.go",
+      "app/example_test.go",
+      "app/file_test.go",
+      "app/reload_test.go",
+      "app/review_test.go"
+    ]
+  },
+  "app/health": {
+    "imports": [
+      "health"
+    ],
+    "tests": [
+      "app/health/health_test.go"
+    ]
+  },
+  "app/k8s": {
+    "imports": [
+      "app"
+    ],
+    "tests": [
+      "app/k8s/command_test.go"
+    ]
+  },
+  "app/kratos": {
+    "imports": [
+      "internal/ctxcheck"
+    ],
+    "tests": [
+      "app/kratos/adapter_test.go"
+    ]
+  },
+  "app/logging": {
+    "imports": [
+      "log",
+      "log/pflag"
+    ],
+    "tests": [
+      "app/logging/logging_test.go"
+    ]
+  },
+  "atomicfile": {
+    "tests": [
+      "atomicfile/atomicfile_test.go",
+      "atomicfile/example_test.go"
+    ]
+  },
+  "authn": {
+    "imports": [
+      "internal/ctxcheck"
+    ],
+    "importedBy": [
+      "authn/jwt",
+      "authn/redis"
+    ],
+    "tests": [
+      "authn/authn_test.go"
+    ]
+  },
+  "authn/jwt": {
+    "imports": [
+      "authn",
+      "internal/ctxcheck"
+    ],
+    "tests": [
+      "authn/jwt/example_test.go",
+      "authn/jwt/jwt_test.go"
+    ]
+  },
+  "authn/redis": {
+    "imports": [
+      "authn",
+      "internal/ctxcheck"
+    ],
+    "tests": [
+      "authn/redis/redis_test.go"
+    ]
+  },
+  "authz": {
+    "imports": [
+      "internal/ctxcheck"
+    ],
+    "tests": [
+      "authz/authz_test.go"
+    ]
+  },
+  "cli": {
+    "tests": [
+      "cli/cli_test.go"
+    ]
+  },
+  "consulclient": {
+    "tests": [
+      "consulclient/client_test.go",
+      "consulclient/discovery_test.go"
+    ]
+  },
+  "distlock": {
+    "importedBy": [
+      "distlock/redis",
+      "distlock/sql"
+    ],
+    "tests": [
+      "distlock/integration_test.go",
+      "distlock/lease_test.go"
+    ]
+  },
+  "distlock/redis": {
+    "imports": [
+      "distlock"
+    ],
+    "tests": [
+      "distlock/redis/example_test.go",
+      "distlock/redis/redis_test.go"
+    ]
+  },
+  "distlock/sql": {
+    "imports": [
+      "distlock"
+    ],
+    "tests": [
+      "distlock/sql/example_test.go",
+      "distlock/sql/sql_test.go"
+    ]
+  },
+  "errorsx": {
+    "importedBy": [
+      "errorsx/grpcerror",
+      "errorsx/httperror",
+      "httpapi",
+      "validation"
+    ],
+    "tests": [
+      "errorsx/errors_test.go"
+    ]
+  },
+  "errorsx/grpcerror": {
+    "imports": [
+      "errorsx"
+    ],
+    "importedBy": [
+      "grpcgateway"
+    ],
+    "tests": [
+      "errorsx/grpcerror/mapper_test.go"
+    ]
+  },
+  "errorsx/httperror": {
+    "imports": [
+      "errorsx"
+    ],
+    "importedBy": [
+      "grpcgateway",
+      "httpapi"
+    ],
+    "tests": [
+      "errorsx/httperror/httperror_test.go"
+    ]
+  },
+  "etcdclient": {
+    "tests": [
+      "etcdclient/client_test.go"
+    ]
+  },
+  "examples/lifecycle": {
+    "tests": [
+      "examples/lifecycle/lifecycle_test.go"
+    ]
+  },
+  "examples/protected": {
+    "tests": [
+      "examples/protected/protected_test.go"
+    ]
+  },
+  "filex": {
+    "tests": [
+      "filex/filex_test.go"
+    ]
+  },
+  "grpcgateway": {
+    "imports": [
+      "errorsx/grpcerror",
+      "errorsx/httperror"
+    ],
+    "tests": [
+      "grpcgateway/gateway_test.go"
+    ]
+  },
+  "grpcserver": {
+    "tests": [
+      "grpcserver/server_test.go"
+    ]
+  },
+  "health": {
+    "importedBy": [
+      "app/health"
+    ],
+    "tests": [
+      "health/server_test.go"
+    ]
+  },
+  "httpapi": {
+    "imports": [
+      "errorsx",
+      "errorsx/httperror"
+    ],
+    "tests": [
+      "httpapi/api_test.go"
+    ]
+  },
+  "httpclient": {
+    "imports": [
+      "netx"
+    ],
+    "tests": [
+      "httpclient/headers_test.go"
+    ]
+  },
+  "httpserver": {
+    "tests": [
+      "httpserver/endpoint_test.go",
+      "httpserver/tls_test.go"
+    ]
+  },
+  "i18n": {
+    "tests": [
+      "i18n/catalog_test.go"
+    ]
+  },
+  "id": {
+    "tests": [
+      "id/id_test.go"
+    ]
+  },
+  "internal/ctxcheck": {
+    "importedBy": [
+      "app/kratos",
+      "authn",
+      "authn/jwt",
+      "authn/redis",
+      "authz",
+      "retry",
+      "telemetry"
+    ],
+    "tests": [
+      "internal/ctxcheck/ctxcheck_test.go"
+    ]
+  },
+  "kafkaclient": {
+    "tests": [
+      "kafkaclient/kafka_test.go",
+      "kafkaclient/shutdown_test.go"
+    ]
+  },
+  "log": {
+    "importedBy": [
+      "app/logging",
+      "log/gorm",
+      "log/klog",
+      "log/kratos",
+      "log/logr",
+      "log/pflag",
+      "log/store"
+    ],
+    "tests": [
+      "log/benchmark_test.go",
+      "log/example_test.go",
+      "log/features_test.go",
+      "log/log_test.go",
+      "log/review_test.go",
+      "log/schema_test.go"
+    ]
+  },
+  "log/gorm": {
+    "imports": [
+      "log"
+    ],
+    "tests": [
+      "log/gorm/gorm_test.go",
+      "log/gorm/sqlite_test.go"
+    ]
+  },
+  "log/klog": {
+    "imports": [
+      "log",
+      "log/logr"
+    ],
+    "tests": [
+      "log/klog/klog_test.go"
+    ]
+  },
+  "log/kratos": {
+    "imports": [
+      "log"
+    ],
+    "tests": [
+      "log/kratos/kratos_test.go"
+    ]
+  },
+  "log/logr": {
+    "imports": [
+      "log"
+    ],
+    "importedBy": [
+      "log/klog"
+    ],
+    "tests": [
+      "log/logr/logr_test.go"
+    ]
+  },
+  "log/otel": {
+    "tests": [
+      "log/otel/otel_test.go"
+    ]
+  },
+  "log/pflag": {
+    "imports": [
+      "log"
+    ],
+    "importedBy": [
+      "app/logging"
+    ],
+    "tests": [
+      "log/pflag/pflag_test.go"
+    ]
+  },
+  "log/store": {
+    "imports": [
+      "log"
+    ],
+    "tests": [
+      "log/store/store_test.go"
+    ]
+  },
+  "metrics": {
+    "tests": [
+      "metrics/labels_test.go",
+      "metrics/metrics_test.go"
+    ]
+  },
+  "mongoclient": {
+    "tests": [
+      "mongoclient/client_test.go",
+      "mongoclient/failover_test.go",
+      "mongoclient/primary_test.go"
+    ]
+  },
+  "netx": {
+    "importedBy": [
+      "httpclient"
+    ],
+    "tests": [
+      "netx/netx_test.go"
+    ]
+  },
+  "pagination": {
+    "importedBy": [
+      "store"
+    ],
+    "tests": [
+      "pagination/pagination_test.go"
+    ]
+  },
+  "ptr": {
+    "tests": [
+      "ptr/ptr_test.go"
+    ]
+  },
+  "redisclient": {
+    "tests": [
+      "redisclient/redisclient_test.go"
+    ]
+  },
+  "retry": {
+    "imports": [
+      "internal/ctxcheck"
+    ],
+    "tests": [
+      "retry/retry_test.go"
+    ]
+  },
+  "schedule": {
+    "tests": [
+      "schedule/schedule_test.go"
+    ]
+  },
+  "semver": {
+    "tests": [
+      "semver/semver_test.go"
+    ]
+  },
+  "sqlpool": {
+    "importedBy": [
+      "sqlpool/mysql",
+      "sqlpool/postgres"
+    ],
+    "tests": [
+      "sqlpool/integration_test.go",
+      "sqlpool/sqlpool_test.go"
+    ]
+  },
+  "sqlpool/mysql": {
+    "imports": [
+      "sqlpool"
+    ],
+    "tests": [
+      "sqlpool/mysql/open_test.go"
+    ]
+  },
+  "sqlpool/postgres": {
+    "imports": [
+      "sqlpool"
+    ],
+    "tests": [
+      "sqlpool/postgres/open_test.go"
+    ]
+  },
+  "store": {
+    "imports": [
+      "pagination"
+    ],
+    "importedBy": [
+      "store/gorm"
+    ],
+    "tests": [
+      "store/store_test.go"
+    ]
+  },
+  "store/gorm": {
+    "imports": [
+      "store"
+    ],
+    "tests": [
+      "store/gorm/lifecycle_test.go",
+      "store/gorm/repository_test.go"
+    ]
+  },
+  "stringsx": {
+    "tests": [
+      "stringsx/stringsx_test.go"
+    ]
+  },
+  "structx": {
+    "tests": [
+      "structx/structx_test.go"
+    ]
+  },
+  "telemetry": {
+    "imports": [
+      "internal/ctxcheck"
+    ],
+    "importedBy": [
+      "telemetry/otlpgrpc"
+    ],
+    "tests": [
+      "telemetry/telemetry_test.go"
+    ]
+  },
+  "telemetry/otlpgrpc": {
+    "imports": [
+      "telemetry"
+    ],
+    "tests": [
+      "telemetry/otlpgrpc/otlpgrpc_test.go"
+    ]
+  },
+  "validation": {
+    "imports": [
+      "errorsx"
+    ],
+    "tests": [
+      "validation/validation_test.go"
+    ]
+  },
+  "version": {
+    "importedBy": [
+      "app"
+    ],
+    "tests": [
+      "version/version_test.go"
+    ]
+  }
+}

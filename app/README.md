@@ -5,7 +5,7 @@
 自 v0.2.0 起提供。需要 Go 1.26 或更高版本。配置好私有仓库读取权限并将 `github.com/norastack/*` 加入 `GOPRIVATE` 后安装。
 
 ```bash
-go get github.com/norastack/gobase/app@v0.3.0
+go get github.com/norastack/gobase/app@v0.4.0
 ```
 
 在 gobase 根目录可以直接运行示例。
