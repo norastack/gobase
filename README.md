@@ -4,12 +4,12 @@
 
 [NoraStack](https://github.com/norastack/norastack) 各 Go 项目按需引入的公共基础库。它集中解决多个服务都会遇到的运行时问题，例如如何判断服务还能不能接单、数据库连接失败时谁来释放资源。
 
-**当前版本 · [v0.2.0](https://github.com/norastack/gobase/releases/tag/v0.2.0)**　Go 模块为 `github.com/norastack/gobase`，最低 Go 版本为 1.26。提供 [app](app/README.md)、[health](health/README.md)、[log](log/README.md)、[version](version) 和可选的[框架适配器](log/adapters.md)。
+**当前版本 · [v0.3.0](https://github.com/norastack/gobase/releases/tag/v0.3.0)**　Go 模块为 `github.com/norastack/gobase`，最低 Go 版本为 1.26。提供 57 个可独立导入的包，覆盖应用启动、日志、服务通信、身份与授权、数据访问、可观测性和后台任务。
 
-**开发分支**　[GoUtils 迁移与新增包](docs/goutils/README.md) 收录分支上的 API、验证方法和限制。新增包尚未随 v0.2.0 发布。在此分支可直接运行下方测试，已发布版本仍按以下命令安装。
+v0.3.0 新增 43 个包。采用前请查看[包稳定性](docs/stability.md)和[GoUtils 迁移指南](docs/goutils/migration.md)。配置仓库读取权限并将 `github.com/norastack/*` 加入 `GOPRIVATE` 后，按需安装。
 
 ```bash
-go get github.com/norastack/gobase/app@v0.2.0 github.com/norastack/gobase/health@v0.2.0 github.com/norastack/gobase/log@v0.2.0
+go get github.com/norastack/gobase/app@v0.3.0 github.com/norastack/gobase/health@v0.3.0 github.com/norastack/gobase/log@v0.3.0
 ```
 
 [日志字段](log/schema.md) · [兼容范围](docs/compatibility.md) · [贡献指南](CONTRIBUTING.md) · [版本与发布](docs/release.md) · [变更记录](CHANGELOG.md) · [安全报告](SECURITY.md) · [MIT](LICENSE)

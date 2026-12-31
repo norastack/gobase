@@ -4,13 +4,13 @@
 
 Go libraries for command-line tools and long-running services. Import the packages you need. The Go language baseline is 1.26. Use a patched toolchain. Repository access is currently required.
 
-## Run a small program with v0.2.0
+## Run a small program with v0.3.0
 
 In a new directory with repository access configured, install the released health package.
 
 ```bash
 go mod init example.org/healthcheck
-go get github.com/norastack/gobase/health@v0.2.0
+go get github.com/norastack/gobase/health@v0.3.0
 ```
 
 Save this as `main.go` and run `go run .`. The example uses an in-memory HTTP recorder and opens no ports.
@@ -47,9 +47,9 @@ func main() {
 
 Expected output is 503, 200 and 503 on separate lines. A service should advertise readiness only after required dependencies are available. Withdraw readiness before releasing resources.
 
-## Explore this development branch
+## Explore the library
 
-The [package index](docs/goutils/README.md) covers 43 additional packages under review. They are absent from the v0.2.0 tag. Run examples from this branch's module root.
+The [package index](docs/goutils/README.md) covers 43 packages introduced in v0.3.0. Check their [stability levels](docs/stability.md) before adopting them. Run the examples from the module root.
 
 ```bash
 go test -race -v ./examples/protected ./examples/lifecycle

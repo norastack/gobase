@@ -1,15 +1,10 @@
 # 变更记录
 
-## 未发布 · 交叉审查修复
+## [v0.3.0](https://github.com/norastack/gobase/releases/tag/v0.3.0) · 2026-12-31
 
-- GORM 拒绝身份列自动更新时间、受管列自定义序列化及可能绕开编码的模型配置。新增 sqlpool.ErrProbe 标记连接器移交后的探活失败。
-- Kafka 停止时先拒绝新写入，再等待在途调用和 SDK 排空。新增可选 Balancer。MongoDB 直连核对可写角色。Consul 明确命名空间、分区来源并对发现结果稳定排序。
-- 收紧定时表达式和目录验证。Kratos 处理迟到注册补偿及启动故障退出码。追踪关闭限制批处理排空，保留实际回收等待能力。
-- 迟到的策略载入、身份校验和重试按期限处理。jwt.ErrRevokedLate 表示已确认但迟到的撤销，使用 errors.Is 检查。显式明文 OTLP 与环境证书配置的冲突处理见包说明。
-- gRPC 回退与业务原因分开，网关默认不透传上游响应元数据，显式通过 grpcgateway.NewWithMetadata 允许。修正流式首帧状态、校验器配置错误映射、语言协商、IPv6 源站、路由指标和 Unicode 命名边界。
-- 新增组合故障测试、原生文件平台检查、模糊测试、基准和供应链材料。见[本次评审闭环](docs/goutils/remediation.md)。
+新增 43 个可导入包。原有 14 个包的公开 API 保持兼容。新增包的预览和实验范围见[稳定性表](docs/stability.md)。
 
-## 未发布 · GoUtils 拆包
+### 新增
 
 - 新增 errorsx、validation、i18n 及 HTTP、gRPC 错误映射。稳定分类和可公开文案分开声明。
 - 新增 HTTP、gRPC 生命周期与网关、Kratos 传输适配、请求绑定、CLI 流、可信代理与限定源站请求头。
@@ -18,7 +13,16 @@
 - 新增 SQL 池、MySQL 和 PostgreSQL 连接器、分页、租户仓储及 GORM 事务适配。新增 Redis、Kafka、MongoDB、etcd 与 Consul 客户端。
 - 新增 SQL 与 Redis 租约、可取消的重试和轮询、进程内调度与 ID 生成。数据库保护写入需在同库事务中执行。
 - 提供文件原子替换、路径、指针、集合、字段复制和语义版本筛选。升级 x/net 到 v0.64.0。
-- 增加[独立组合示例](examples/protected/README.md)、[迁移对照](docs/goutils/migration.md)和[拆包评审](docs/goutils/README.md)。此处不更改 v0.2.0 的发布内容。
+- 增加[独立组合示例](examples/protected/README.md)、[迁移对照](docs/goutils/migration.md)和[拆包评审](docs/goutils/README.md)。
+
+### 交叉审查修复
+
+- GORM 拒绝身份列自动更新时间、受管列自定义序列化及可能绕开编码的模型配置。新增 sqlpool.ErrProbe 标记连接器移交后的探活失败。
+- Kafka 停止时先拒绝新写入，再等待在途调用和 SDK 排空。新增可选 Balancer。MongoDB 直连核对可写角色。Consul 明确命名空间、分区来源并对发现结果稳定排序。
+- 收紧定时表达式和目录验证。Kratos 处理迟到注册补偿及启动故障退出码。追踪关闭限制批处理排空，保留实际回收等待能力。
+- 迟到的策略载入、身份校验和重试按期限处理。jwt.ErrRevokedLate 表示已确认但迟到的撤销，使用 errors.Is 检查。显式明文 OTLP 与环境证书配置的冲突处理见包说明。
+- gRPC 回退与业务原因分开，网关默认不透传上游响应元数据，显式通过 grpcgateway.NewWithMetadata 允许。修正流式首帧状态、校验器配置错误映射、语言协商、IPv6 源站、路由指标和 Unicode 命名边界。
+- 新增组合故障测试、原生文件平台检查、模糊测试、基准和供应链材料。见[本次评审闭环](docs/goutils/remediation.md)。
 
 ## [v0.2.0](https://github.com/norastack/gobase/releases/tag/v0.2.0) · 2026-12-31
 

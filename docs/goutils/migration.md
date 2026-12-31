@@ -66,7 +66,7 @@
 
 ## 不同后端的接入选择
 
-| 旧调用 | 本分支的组合 | 所有权及失效边界 |
+| 旧调用 | v0.3.0 的组合 | 所有权及失效边界 |
 | --- | --- | --- |
 | db.NewMySQL、db.NewPostgreSQL | [sqlpool/mysql](../../sqlpool/mysql/README.md) 或 [sqlpool/postgres](../../sqlpool/postgres/README.md) 构造底层池，再交给所选 ORM | 驱动负责解析 DSN，调用方显式选择数据库、TLS 和凭据来源。禁止默认口令或把 DSN 写进启动日志。已探活的池避免在 ORM 再次无期限 Ping |
 | RedisOptions.NewClient | [redisclient.Open](../../redisclient/README.md) | 只处理单节点。明确命令和拨号重试的不同预算。关闭由持有客户端的组件负责，借用它的锁、撤销表先停止 |

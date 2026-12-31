@@ -7,7 +7,7 @@
 需要 Go 1.26 或更高版本。访问私有仓库时，请先配置 GitHub 读取权限，并将 `github.com/norastack/*` 加入 `GOPRIVATE`。
 
 ```bash
-go get github.com/norastack/gobase/log@v0.2.0
+go get github.com/norastack/gobase/log@v0.3.0
 ```
 
 在本仓库根目录用 `go test -v ./log -run Example` 运行[两个完整示例](example_test.go)。其他本地模块可用临时 go.work 同时引用本仓库与消费项目。
