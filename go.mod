@@ -40,9 +40,9 @@ require (
 	google.golang.org/grpc v1.84.0
 	google.golang.org/protobuf v1.36.12
 	gorm.io/driver/mysql v1.6.1
-	gorm.io/driver/postgres v1.6.1
+	gorm.io/driver/postgres v1.6.3
 	gorm.io/driver/sqlite v1.6.0
-	gorm.io/gorm v1.31.0
+	gorm.io/gorm v1.31.2
 	k8s.io/component-base v0.37.0
 	k8s.io/klog/v2 v2.140.0
 )
